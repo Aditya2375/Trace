@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type DragEvent } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { CoachPanel } from "./components/CoachPanel";
 import { MetricsPanel } from "./components/MetricsPanel";
 import { RouteCanvas } from "./components/RouteCanvas";
-import { WaitlistPage } from "./components/WaitlistPage";
 import { generateDemoSession, parseTraceBin } from "./lib/binParser";
 import {
   buildCoachPayload,
@@ -12,6 +11,10 @@ import {
   runCleanupPipeline,
 } from "./lib/pipeline";
 import type { CleanupConfig, CleanupStage, ParsedBinSession } from "./types/trace";
+
+const WaitlistPage = lazy(() =>
+  import("./components/WaitlistPage").then((m) => ({ default: m.WaitlistPage }))
+);
 
 function isWaitlistPath(pathname: string): boolean {
   return pathname === "/waitlist" || pathname.startsWith("/waitlist/");
@@ -23,6 +26,7 @@ function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [config, setConfig] = useState<CleanupConfig>(DEFAULT_CLEANUP_CONFIG);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const cleanup = useMemo(
     () => runCleanupPipeline(session.points, config),
@@ -66,6 +70,10 @@ function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
       onDragLeave={() => setDragging(false)}
       onDrop={handleDrop}
     >
+      <a href="#inspector-main" className="skip-link">
+        Skip to content
+      </a>
+
       <header className="topbar">
         <div className="brand">
           <span className="puck-led" aria-hidden="true" />
@@ -88,10 +96,21 @@ function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
           >
             Join Waitlist
           </a>
-          <label className="btn btn-secondary" htmlFor="binInput">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => fileInputRef.current?.click()}
+          >
             Load <code>.bin</code> File
-          </label>
-          <input id="binInput" type="file" accept=".bin" hidden onChange={handleFileChange} />
+          </button>
+          <input
+            ref={fileInputRef}
+            id="binInput"
+            type="file"
+            accept=".bin"
+            className="sr-only"
+            onChange={handleFileChange}
+          />
           <button
             type="button"
             className="btn btn-primary"
@@ -156,7 +175,7 @@ function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
         </span>
       </section>
 
-      <main className="grid">
+      <main className="grid" id="inspector-main">
         <RouteCanvas cleanup={cleanup} stage={stage} onStageChange={setStage} />
         <MetricsPanel session={session} cleanup={cleanup} metrics={metrics} />
         <CoachPanel payload={coachPayload} advice={coachAdvice} />
@@ -169,6 +188,12 @@ export default function App() {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
 
   useEffect(() => {
+    document.title = isWaitlistPath(pathname)
+      ? "Trace — Screenless 3-Button GPS Running Puck"
+      : "Trace — Offline GPS Puck Route Inspector";
+  }, [pathname]);
+
+  useEffect(() => {
     const onPop = () => setPathname(window.location.pathname);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -178,13 +203,18 @@ export default function App() {
     if (path !== window.location.pathname) {
       window.history.pushState({}, "", path);
       setPathname(path);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     }
   };
 
-  return isWaitlistPath(pathname) ? (
-    <WaitlistPage onNavigate={navigate} />
-  ) : (
-    <Dashboard onNavigate={navigate} />
-  );
+  if (isWaitlistPath(pathname)) {
+    return (
+      <Suspense fallback={null}>
+        <WaitlistPage onNavigate={navigate} />
+      </Suspense>
+    );
+  }
+
+  return <Dashboard onNavigate={navigate} />;
 }

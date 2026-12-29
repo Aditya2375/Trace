@@ -54,14 +54,17 @@ export async function submitWaitlistSignup(
 ): Promise<WaitlistResult> {
   const email = input.email.trim().toLowerCase();
   if (!isValidEmail(email)) {
-    return { status: "error", message: "Enter a valid email address to reserve a spot." };
+    return {
+      status: "error",
+      message: "Enter a valid email address (for example, alex@domain.com).",
+    };
   }
 
   const sb = getSupabaseClient();
   if (!sb) {
     return {
       status: "error",
-      message: "Supabase environment variables are missing on this deployment.",
+      message: "Waitlist signup is temporarily unavailable. Please try again shortly.",
     };
   }
 
@@ -78,12 +81,12 @@ export async function submitWaitlistSignup(
     if (error.code === "23505") {
       return {
         status: "duplicate",
-        message: "You're already on the Batch 01 waitlist—we'll email you when units ship.",
+        message: "This email is already on the Batch 01 list—we'll write when units ship.",
       };
     }
     return {
       status: "error",
-      message: error.message || "Could not save your spot right now. Please try again.",
+      message: "Could not save your spot right now. Please try again in a moment.",
     };
   }
 
