@@ -1,0 +1,31 @@
+name: Trace CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  firmware-host-tests:
+    name: Firmware Core (C99)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run C99 host unit tests
+        run: make -C firmware CC=gcc test
+
+  companion-tests:
+    name: Companion Pipeline (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Python companion unit tests
+        run: python3 -m unittest discover -s companion/tests -v
+      - name: Smoke-test CLI simulate & analyze
+        run: |
+          PYTHONPATH=companion python3 -m trace_pipeline.cli simulate -o /tmp/ci_demo.bin
+          PYTHONPATH=companion python3 -m trace_pipeline.cli analyze /tmp/ci_demo.bin --demo-history

@@ -1,0 +1,33 @@
+# Build outputs & firmware artifacts
+firmware/build/
+firmware/tests/bin/
+*.o
+*.d
+*.a
+*.elf
+*.bin
+*.hex
+*.uf2
+.pio/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.coverage
+
+# Sample / local output artifacts
+output/
+!samples/*.bin
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
