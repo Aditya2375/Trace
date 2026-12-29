@@ -1,7 +1,8 @@
-import { useMemo, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type DragEvent } from "react";
 import { CoachPanel } from "./components/CoachPanel";
 import { MetricsPanel } from "./components/MetricsPanel";
 import { RouteCanvas } from "./components/RouteCanvas";
+import { WaitlistPage } from "./components/WaitlistPage";
 import { generateDemoSession, parseTraceBin } from "./lib/binParser";
 import {
   buildCoachPayload,
@@ -12,7 +13,11 @@ import {
 } from "./lib/pipeline";
 import type { CleanupConfig, CleanupStage, ParsedBinSession } from "./types/trace";
 
-export default function App() {
+function isWaitlistPath(pathname: string): boolean {
+  return pathname === "/waitlist" || pathname.startsWith("/waitlist/");
+}
+
+function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [session, setSession] = useState<ParsedBinSession>(() => generateDemoSession());
   const [stage, setStage] = useState<CleanupStage>("compare");
   const [config, setConfig] = useState<CleanupConfig>(DEFAULT_CLEANUP_CONFIG);
@@ -73,6 +78,16 @@ export default function App() {
         </div>
 
         <div className="actions">
+          <a
+            href="/waitlist"
+            className="btn btn-secondary nav-pill-link"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("/waitlist");
+            }}
+          >
+            Join Waitlist
+          </a>
           <label className="btn btn-secondary" htmlFor="binInput">
             Load <code>.bin</code> File
           </label>
@@ -147,5 +162,29 @@ export default function App() {
         <CoachPanel payload={coachPayload} advice={coachAdvice} />
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  const [pathname, setPathname] = useState<string>(() => window.location.pathname);
+
+  useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const navigate = (path: string) => {
+    if (path !== window.location.pathname) {
+      window.history.pushState({}, "", path);
+      setPathname(path);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  return isWaitlistPath(pathname) ? (
+    <WaitlistPage onNavigate={navigate} />
+  ) : (
+    <Dashboard onNavigate={navigate} />
   );
 }

@@ -26,6 +26,9 @@ build/
 web/node_modules/
 web/dist/
 *.tsbuildinfo
+.env
+.env.local
+.env.*.local
 
 # Sample / local output artifacts
 output/

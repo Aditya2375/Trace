@@ -10,6 +10,7 @@ import {
   runCleanupPipeline,
 } from "./pipeline";
 import { xyToLatLon } from "./polyline";
+import { isValidEmail } from "./supabase";
 import type { GeoPoint } from "../types/trace";
 
 describe("Trace TypeScript pipeline", () => {
@@ -77,5 +78,12 @@ describe("Trace TypeScript pipeline", () => {
 
     const advice = generateLocalCoaching(payload);
     expect(advice.adjustments.length).toBe(3);
+  });
+
+  it("validates waitlist email inputs", () => {
+    expect(isValidEmail("runner@trace.run")).toBe(true);
+    expect(isValidEmail("  alex+batch1@example.co.uk  ")).toBe(true);
+    expect(isValidEmail("bad-email")).toBe(false);
+    expect(isValidEmail("a@b")).toBe(false);
   });
 });

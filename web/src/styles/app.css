@@ -104,7 +104,12 @@ h3 {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.65rem;
+}
+
+.nav-pill-link {
+  text-decoration: none;
 }
 
 .btn {
