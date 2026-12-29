@@ -14,7 +14,7 @@
 <br />
 <div align="center">
   <a href="https://github.com/sk-shiven/Trace">
-    <img src="docs/assets/logo.svg" alt="Trace Logo" width="84" height="84">
+    <img src="docs/assets/logo.jpg" alt="Trace Logo" width="320">
   </a>
 
   <h3 align="center">Trace</h3>
