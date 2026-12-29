@@ -1,11 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-export type PreferredTarget = "nrf52840" | "esp32c3" | "unsure";
-
 export interface WaitlistSubmission {
   email: string;
   name?: string;
-  preferredTarget: PreferredTarget;
   weeklyRuns: string;
   notes?: string;
 }
@@ -15,10 +12,10 @@ export interface WaitlistResult {
   message: string;
 }
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
 const supabaseKey = (
-  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ||
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_SUPABASE_ANON_KEY
 )?.trim();
 
 let client: SupabaseClient | null = null;
@@ -35,7 +32,11 @@ export function getSupabaseClient(): SupabaseClient | null {
 
 export function isValidEmail(raw: string): boolean {
   const trimmed = raw.trim();
-  return trimmed.length >= 5 && trimmed.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+  return (
+    trimmed.length >= 5 &&
+    trimmed.length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
+  );
 }
 
 export async function fetchWaitlistCount(): Promise<number | null> {
@@ -48,24 +49,26 @@ export async function fetchWaitlistCount(): Promise<number | null> {
   return data;
 }
 
-export async function submitWaitlistSignup(input: WaitlistSubmission): Promise<WaitlistResult> {
+export async function submitWaitlistSignup(
+  input: WaitlistSubmission
+): Promise<WaitlistResult> {
   const email = input.email.trim().toLowerCase();
   if (!isValidEmail(email)) {
-    return { status: "error", message: "Please enter a valid email address." };
+    return { status: "error", message: "Enter a valid email address to reserve a spot." };
   }
 
   const sb = getSupabaseClient();
   if (!sb) {
     return {
       status: "error",
-      message: "Supabase environment variables are not configured on this deployment.",
+      message: "Supabase environment variables are missing on this deployment.",
     };
   }
 
   const { error } = await sb.from("waitlist_signups").insert({
     email,
     name: input.name?.trim() || null,
-    preferred_target: input.preferredTarget,
+    preferred_target: "unsure",
     weekly_runs: input.weeklyRuns || null,
     notes: input.notes?.trim() || null,
     source: "vercel-waitlist",
@@ -75,7 +78,7 @@ export async function submitWaitlistSignup(input: WaitlistSubmission): Promise<W
     if (error.code === "23505") {
       return {
         status: "duplicate",
-        message: "You're already on the Trace Batch 01 waitlist—we'll email you when units open.",
+        message: "You're already on the Batch 01 waitlist—we'll email you when units ship.",
       };
     }
     return {
@@ -86,6 +89,6 @@ export async function submitWaitlistSignup(input: WaitlistSubmission): Promise<W
 
   return {
     status: "created",
-    message: "You're in. We saved your spot for Trace Batch 01.",
+    message: "You're in. Spot reserved for Trace Batch 01.",
   };
 }

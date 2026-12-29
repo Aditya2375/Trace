@@ -3,7 +3,6 @@ import {
   fetchWaitlistCount,
   isValidEmail,
   submitWaitlistSignup,
-  type PreferredTarget,
   type WaitlistResult,
 } from "../lib/supabase";
 
@@ -11,10 +10,50 @@ interface WaitlistPageProps {
   onNavigate: (path: string) => void;
 }
 
+interface JourneyStep {
+  phase: string;
+  timing: string;
+  detail: string;
+  active?: boolean;
+}
+
+const USER_JOURNEY: JourneyStep[] = [
+  {
+    phase: "Pre-Run Sync",
+    timing: "10s · BLE",
+    detail:
+      "Tap Sync before heading out to push fresh RTC time and A-GPS ephemeris so satellites lock in seconds.",
+  },
+  {
+    phase: "Pocket Lock",
+    timing: "~5s · 3D Fix",
+    detail:
+      "Long-press Power. The dual-color LED pulses until a 3D fix locks, then turns solid with a short ready buzz.",
+  },
+  {
+    phase: "Run Phone-Free",
+    timing: "15h LiPo",
+    detail:
+      "Press Start/Stop for two short buzzes. BLE stays off while 12-byte coordinates flush to flash every 12 seconds.",
+    active: true,
+  },
+  {
+    phase: "Safe BLE Offload",
+    timing: "60s window",
+    detail:
+      "Back home, press Sync. Run files stream in chunks and never erase from flash until your phone sends a CRC-32 ACK.",
+  },
+  {
+    phase: "Clean Route & Coach",
+    timing: "Post-run",
+    detail:
+      "Outlier spikes and traffic-light drift are stripped, splits are Kalman-smoothed, and compact metrics feed 2–3 coaching nudges.",
+  },
+];
+
 export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [preferredTarget, setPreferredTarget] = useState<PreferredTarget>("nrf52840");
   const [weeklyRuns, setWeeklyRuns] = useState("3-4 runs/wk");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -30,7 +69,10 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!isValidEmail(email)) {
-      setResult({ status: "error", message: "Please enter a valid email address." });
+      setResult({
+        status: "error",
+        message: "Enter a valid email address to reserve a spot.",
+      });
       return;
     }
 
@@ -39,7 +81,6 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
     const res = await submitWaitlistSignup({
       email,
       name,
-      preferredTarget,
       weeklyRuns,
       notes,
     });
@@ -76,10 +117,10 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
             <circle cx="11" cy="24" r="5" fill="#F26422" />
             <polygon points="54,39 43,43 50,51" fill="#F26422" />
           </svg>
-          <span>Trace</span>
+          <span>TRACE</span>
         </a>
 
-        <div className="wl-nav-right">
+        <nav className="wl-nav-right" aria-label="Primary">
           <a
             href="/"
             className="wl-nav-link"
@@ -90,18 +131,15 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
           >
             Route Inspector
           </a>
-          <span className="wl-batch-pill">BATCH 01 • OPEN</span>
-        </div>
+          <a href="#reserve" className="wl-nav-cta">
+            Batch 01
+          </a>
+        </nav>
       </header>
 
       <main className="wl-main">
         <section className="wl-hero">
           <div className="wl-copy">
-            <div className="wl-eyebrow">
-              <span className="wl-dot" aria-hidden="true" />
-              SCREENLESS 3-BUTTON POCKET GPS PUCK
-            </div>
-
             <h1>
               Run phone-free.
               <br />
@@ -109,41 +147,69 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
             </h1>
 
             <p className="wl-lead">
-              Three physical buttons. Zero screens, zero subscriptions, zero wrist bulk.
-              Log 1&nbsp;Hz binary routes offline for 15&nbsp;hours, then sync over BLE for
-              Strava-grade cleanup, clean maps, and SLM coaching.
+              A screenless, 3-button pocket GPS logger built strictly for time,
+              distance, pace, and an honest line on the map—zero wrist bulk,
+              zero mid-run distractions, and zero monthly fees.
             </p>
 
-            <div className="wl-metrics-row">
-              <div className="wl-stat">
-                <strong>12 B</strong>
-                <span>per GPS sample</span>
-              </div>
-              <div className="wl-stat">
-                <strong>97 hrs</strong>
-                <span>on 4 MB flash</span>
-              </div>
-              <div className="wl-stat">
-                <strong>$0/mo</strong>
-                <span>no subscription</span>
-              </div>
-              {signupCount !== null && (
-                <div className="wl-stat">
-                  <strong>{signupCount}</strong>
-                  <span>runners queued</span>
-                </div>
-              )}
+            <div className="wl-hero-actions">
+              <a href="#reserve" className="wl-hero-btn">
+                Join Batch 01 Waitlist
+              </a>
+              <span className="wl-hero-spec">
+                {signupCount !== null
+                  ? `${signupCount} queued · 45 × 35 mm · 97h flash`
+                  : "45 × 35 × 14 mm · 12 B/pt · 97h flash"}
+              </span>
             </div>
           </div>
 
+          <figure className="wl-cad-frame">
+            <img
+              src="/trace-puck-cad.webp"
+              alt="3D cutaway CAD view of the screenless 3-button Trace GPS running puck showing ceramic patch antenna, battery, and coin vibration motor"
+              width={1024}
+              height={1024}
+            />
+            <figcaption className="wl-cad-caption">
+              <span>TRACE · V1 CUTAWAY</span>
+              <span>CERAMIC PATCH · 3 BUTTONS · USB-C</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section className="wl-lower" id="reserve">
+          <div className="wl-timeline-col" aria-labelledby="journey-heading">
+            <h2 id="journey-heading">From lace-up to post-run coach</h2>
+            <p className="wl-section-intro">
+              Every run follows five quiet steps—hardware logs raw bytes in your
+              pocket while your phone handles cleanup and splits afterward.
+            </p>
+
+            <ol className="wl-timeline">
+              {USER_JOURNEY.map((step) => (
+                <li
+                  key={step.phase}
+                  className={`wl-tl-item ${step.active ? "is-highlight" : ""}`}
+                >
+                  <span className="wl-tl-dot" aria-hidden="true" />
+                  <div className="wl-tl-body">
+                    <div className="wl-tl-head">
+                      <h3>{step.phase}</h3>
+                      <span className="wl-tl-time">{step.timing}</span>
+                    </div>
+                    <p>{step.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+
           <section className="wl-form-card" aria-labelledby="waitlist-heading">
-            <div className="wl-card-head">
-              <span className="eyebrow">Founders Batch 01</span>
-              <h2 id="waitlist-heading">Reserve your spot</h2>
-              <p>
-                Get notified when nRF52840 EVT kits and assembled pocket pucks ship.
-              </p>
-            </div>
+            <h2 id="waitlist-heading">Reserve your Batch 01 spot</h2>
+            <p className="wl-form-sub">
+              No payment today. We'll email you once founders units are ready to ship.
+            </p>
 
             <form className="wl-form" onSubmit={handleSubmit} noValidate>
               <label className="wl-field">
@@ -185,34 +251,10 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
               </div>
 
               <label className="wl-field">
-                <span>Preferred hardware track</span>
-                <div className="wl-chip-group" role="radiogroup" aria-label="Preferred hardware track">
-                  {(
-                    [
-                      ["nrf52840", "nRF52840 (Max Battery)"],
-                      ["esp32c3", "ESP32-C3 (Dev Kit)"],
-                      ["unsure", "Ready-to-run Puck"],
-                    ] as const
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      role="radio"
-                      aria-checked={preferredTarget === val}
-                      className={`wl-chip ${preferredTarget === val ? "active" : ""}`}
-                      onClick={() => setPreferredTarget(val)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </label>
-
-              <label className="wl-field">
                 <span>What would make Trace a daily staple? (optional)</span>
                 <textarea
-                  rows={2}
-                  placeholder="e.g. Strava GPX export, Apple Health sync, waterproofing..."
+                  rows={3}
+                  placeholder="e.g. Strava GPX export, Apple Health sync, pocket clip..."
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
@@ -234,35 +276,6 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
               )}
             </form>
           </section>
-        </section>
-
-        <section className="wl-bento" aria-label="How Trace works">
-          <article className="wl-bento-card">
-            <span className="eyebrow">01 / Controls</span>
-            <h3>3 Dedicated Buttons</h3>
-            <p>
-              Power/Wake, Start/Stop (2 short buzzes on start, 1 long on stop), and a
-              60-second BLE Sync button—zero accidental multi-tap stops.
-            </p>
-          </article>
-
-          <article className="wl-bento-card">
-            <span className="eyebrow">02 / Reliability</span>
-            <h3>ACK-Before-Delete Sync</h3>
-            <p>
-              12-second flash flushes protect against battery cuts, and your puck never
-              erases a run until your phone verifies CRC-32.
-            </p>
-          </article>
-
-          <article className="wl-bento-card">
-            <span className="eyebrow">03 / Cleanup + Coach</span>
-            <h3>Strava-Grade Pipeline</h3>
-            <p>
-              Rejects sprint-speed spikes, strips traffic-light drift, Kalman-smooths
-              splits, and feeds compact JSON (never raw coordinates) to your coach.
-            </p>
-          </article>
         </section>
       </main>
     </div>
