@@ -86,6 +86,8 @@ For full design details, see the [PRD](docs/PRD.md), [Architecture Guide](docs/A
 * [![nRF52840][nRF52840-badge]][nRF52840-url]
 * [![ESP32-C3][ESP32C3-badge]][ESP32C3-url]
 * [![HTML5][HTML5-badge]][HTML5-url]
+* [![TypeScript][TypeScript-badge]][TypeScript-url]
+* [![React][React-badge]][React-url]
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -150,12 +152,14 @@ PYTHONPATH=companion python3 -m trace_pipeline.cli analyze samples/demo_run.bin 
   --export-json /tmp/run_summary.json
 ```
 
-### 2. Inspect Routes in the Browser
+### 2. Inspect Routes in the Browser (TypeScript + React)
 
-Serve the zero-dependency web inspector locally and load `samples/demo_run.bin` (or click **Run Synthetic Demo**):
+Run the TypeScript route & cleanup dashboard locally and load `samples/demo_run.bin` (or click **Run Synthetic Demo**):
 
 ```sh
-python3 -m http.server -d web 8080
+cd web
+npm install
+npm run dev
 ```
 
 _For architecture, binary framing, and BLE GATT opcodes, please refer to the [Documentation](docs/ARCHITECTURE.md)._
@@ -260,3 +264,7 @@ Shiven Kathuria — `shiven.kath.work@gmail.com`
 [ESP32C3-url]: firmware/targets/esp32c3/
 [HTML5-badge]: https://img.shields.io/badge/HTML5%2FJS-Web_Inspector-E34F26?style=for-the-badge&logo=html5&logoColor=white
 [HTML5-url]: web/
+[TypeScript-badge]: https://img.shields.io/badge/TypeScript-Dashboard-3178C6?style=for-the-badge&logo=typescript&logoColor=white
+[TypeScript-url]: web/src/
+[React-badge]: https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB
+[React-url]: web/src/App.tsx

@@ -22,6 +22,11 @@ build/
 .pytest_cache/
 .coverage
 
+# Web dashboard
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
 # Sample / local output artifacts
 output/
 !samples/*.bin

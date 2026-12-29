@@ -29,3 +29,21 @@ jobs:
         run: |
           PYTHONPATH=companion python3 -m trace_pipeline.cli simulate -o /tmp/ci_demo.bin
           PYTHONPATH=companion python3 -m trace_pipeline.cli analyze /tmp/ci_demo.bin --demo-history
+
+  web-dashboard:
+    name: Web Dashboard (TypeScript)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+      - name: Install, typecheck, test, and build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build

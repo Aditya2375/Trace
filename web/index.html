@@ -1,84 +1,18 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Trace — Offline GPS Puck Companion Inspector</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="puck-dot"></span>
-      <div>
-        <h1>Trace</h1>
-        <p class="subtitle">3-Button Offline GPS Puck • Binary Ingest &amp; Strava-Style Cleanup</p>
-      </div>
-    </div>
-    <div class="actions">
-      <label class="btn btn-secondary" for="binInput">Load <code>.bin</code> File</label>
-      <input id="binInput" type="file" accept=".bin" hidden />
-      <button id="demoBtn" class="btn btn-primary" type="button">Run Synthetic Demo</button>
-    </div>
-  </header>
-
-  <main class="grid">
-    <section class="panel map-panel">
-      <div class="panel-head">
-        <h2>Route Cleanup Visualizer</h2>
-        <div class="toggles">
-          <label><input id="showRaw" type="checkbox" checked /> Raw GPS + Spikes</label>
-          <label><input id="showCleaned" type="checkbox" checked /> Smoothed + RDP</label>
-        </div>
-      </div>
-      <canvas id="routeCanvas" width="760" height="460"></canvas>
-      <div class="pipeline-bar" id="pipelineStats">
-        Load a <code>.bin</code> session or click <strong>Run Synthetic Demo</strong> to inspect the 4-stage pipeline.
-      </div>
-    </section>
-
-    <section class="panel stats-panel">
-      <h2>Run Metrics</h2>
-      <div class="kpi-grid">
-        <div class="kpi">
-          <span class="kpi-label">Distance</span>
-          <strong class="kpi-val" id="kpiDist">—</strong>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Moving Pace</span>
-          <strong class="kpi-val" id="kpiPace">—</strong>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Moving Time</span>
-          <strong class="kpi-val" id="kpiMoving">—</strong>
-        </div>
-        <div class="kpi">
-          <span class="kpi-label">Elapsed Time</span>
-          <strong class="kpi-val" id="kpiElapsed">—</strong>
-        </div>
-      </div>
-
-      <h3>Per-Kilometer Splits</h3>
-      <div id="splitsContainer" class="splits-list"></div>
-
-      <h3>Google Maps Encoded Polyline</h3>
-      <pre id="polylineBox" class="code-box">—</pre>
-    </section>
-
-    <section class="panel coach-panel">
-      <div class="panel-head">
-        <h2>SLM / LLM Coach Layer</h2>
-        <span class="badge">Zero raw lat/lon sent</span>
-      </div>
-      <p id="coachSummary" class="coach-summary">—</p>
-      <ul id="coachAdjustments" class="coach-list"></ul>
-      <details>
-        <summary>Compact Coach JSON Payload</summary>
-        <pre id="coachJson" class="code-box">{}</pre>
-      </details>
-    </section>
-  </main>
-
-  <script src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trace — Offline GPS Puck Companion Inspector</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
