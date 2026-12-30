@@ -71,7 +71,6 @@ export async function submitWaitlistSignup(
   const { error } = await sb.from("waitlist_signups").insert({
     email,
     name: input.name?.trim() || null,
-    preferred_target: "unsure",
     weekly_runs: input.weeklyRuns || null,
     notes: input.notes?.trim() || null,
     source: "vercel-waitlist",
