@@ -79,3 +79,13 @@ This roadmap tracks what is complete and what remains to take **Trace** from a h
 - [ ] Enforce structured JSON output validation with automatic fallback to `generate_local_coaching()`
 - [ ] Conduct 5–10 runner Field Alpha across open roads, tree cover, and urban canyons; benchmark distance error against certified 5K/10K courses
 - [ ] Tune `CleanupConfig` defaults (`max_speed_mps`, `stationary_speed_mps`, Kalman noise, `rdp_tolerance_m`) using real pocket `.bin` captures
+
+---
+
+## v2 Hardware — Ultra-Low-Power IMU (`LIS2DW12` / Step Count & Cadence)
+
+- [ ] Add an ultra-low-power 3-axis MEMS accelerometer (e.g., ST `LIS2DW12` or `BMA400`, microamp-class draw) on I2C/SPI in the v2 KiCad schematic (`docs/HARDWARE_BOM.md`)
+- [ ] Wire hardware motion-interrupt wake / stationary gating so `STANDBY_ACQUIRING` and traffic-light zero-speed detection have physical accelerometer confirmation alongside GPS speed
+- [ ] Enable on-chip step counting and running cadence (`spm`) for outdoor cadence metrics and indoor/treadmill fallback when GPS fix is unavailable
+- [ ] Extend [`docs/BINARY_FORMAT.md`](docs/BINARY_FORMAT.md) with an additive v2 sample/summary extension (`step_count` / cadence) while preserving backward compatibility with `v1` `12-byte` `GpsPoint` logs
+- [ ] Export IMU-derived step count & cadence to **Apple HealthKit** / **Android Health Connect** and feed cadence stability into the SLM Coach JSON (`coach.py`)

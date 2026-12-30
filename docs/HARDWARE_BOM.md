@@ -57,3 +57,7 @@ Trace is designed as a compact, screenless pocket puck (`~45 × 35 × 14 mm`) bu
 | **Standby / Acquiring** | `~1.5 mA` | `~25–35 mA` | `~32 mA` | ~12.5 hours |
 | **Recording (1 Hz)** | `~2 mA` (periodic flash write) | `~25 mA` (tracking) | `~27 mA` | ~14.8 hours (~15 × 1 hr runs) |
 | **BLE Sync (60s window)** | `~6–8 mA` | `0 µA` | `~8 mA` | Negligible (~0.13 mAh per sync) |
+
+## 4. v2 Hardware Candidates (Deferred Post-v1)
+
+* **3-Axis Ultra-Low-Power IMU (`ST LIS2DW12` or `Bosch BMA400`):** Deferred from v1 to keep initial EVT hardware purely GPS-only. Planned for v2 on I2C/SPI to provide microamp-class wake-on-motion interrupts, hardware stationary gating, running cadence (`spm`), and pocket step counting (including indoor/treadmill fallback).

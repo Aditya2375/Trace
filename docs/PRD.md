@@ -57,7 +57,7 @@ Runners who want to leave their phone behind and avoid notification-heavy, expen
 * **G4 — Fast Sync & Multi-Run Battery:** `>= 12 hours` continuous 1 Hz GPS recording on a `400 mAh` LiPo and `< 10 seconds` BLE offload for a 1-hour (`42 KiB`) session.
 
 ### Non-Goals
-* No on-device screen, touch input, heart-rate/SpO2 optical sensor, barometric altimeter (v1), or cellular/Wi-Fi radio.
+* No on-device screen, touch input, heart-rate/SpO2 optical sensor, barometric altimeter (v1), IMU/step counter (v1 — deferred to v2 `LIS2DW12` hardware revision), or cellular/Wi-Fi radio.
 * No on-device Kalman filtering, pace computation, or map rendering (kept strictly in the companion app so thresholds can evolve without reflashing hardware).
 * No recurring cloud subscription required to download `.bin` runs or view basic metrics/routes.
 
@@ -124,7 +124,8 @@ Runners who want to leave their phone behind and avoid notification-heavy, expen
 2. **Phase 1 — `nRF52840` Breadboard EVT & Desktop `bleak` Sync:** Implement `TraceHal` board drivers on `nRF52840` + `NEO-M8N` and sync real `.bin` runs to Python/Web inspector.
 3. **Phase 2 — Field Alpha Cohort (5–10 runners, 3D-printed puck):** Validate pocket antenna lock, battery curve, and tune `CleanupConfig` parameters across urban/tree-cover routes.
 4. **Phase 3 — Mobile App Beta (React Native / Flutter) & Custom PCB:** Ship BLE mobile ingest, Google Maps polyline UI, persistent run history, Apple HealthKit + Android Health Connect (Google & Samsung Health) sync, and live SLM/LLM coaching.
-5. **Rollback & Documentation:** Firmware supports DFU/UF2 bootloader recovery; `.bin` format versions (`version` byte in `TRCE` header) allow non-breaking parser upgrades without losing archived raw runs.
+5. **v2 Hardware Revision (Post-v1):** Add an ultra-low-power 3-axis IMU (such as ST `LIS2DW12`) for hardware step counting, cadence (`spm`), wake-on-motion, and indoor/stationary gating without breaking the `v1` `12-byte` `.bin` parser.
+6. **Rollback & Documentation:** Firmware supports DFU/UF2 bootloader recovery; `.bin` format versions (`version` byte in `TRCE` header) allow non-breaking parser upgrades without losing archived raw runs.
 
 ---
 
@@ -143,5 +144,6 @@ Runners who want to leave their phone behind and avoid notification-heavy, expen
 | 2026-12-29 | Use screenless 3-button pocket puck + "dumb logger / smart companion" compute split. | **Decided** | Shiven Kathuria |
 | 2026-12-29 | Standardize on 12-byte packed `GpsPoint` struct (`TRCE` header + `TFCE` CRC-32 footer). | **Decided** | Shiven Kathuria |
 | 2026-12-29 | Prioritize `nRF52840` as primary v1 hardware target and Python/`bleak` + Web before React Native/Flutter app. | **Decided** | Shiven Kathuria |
+| 2026-12-30 | Defer 3-axis IMU (`LIS2DW12` or `BMA400`) for step count, cadence, and wake-on-motion to v2 hardware so v1 remains strictly GPS-only. | **Decided** | Shiven Kathuria |
 | Open | Select `u-blox NEO-M8N` vs. `Quectel L86` based on EVT pocket TTFF & current draw benchmarks. | **Open** | Hardware/FW |
 | Open | Choose React Native vs. Flutter for cross-platform mobile BLE + Google Maps app. | **Open** | Companion Lead |

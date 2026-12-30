@@ -179,6 +179,7 @@ Priority order: **`nRF52840` primary firmware &rarr; Python/Web live BLE sync &r
 - [ ] **Phase 3 (Hardware & Enclosure):** Breadboard EVT prototype, power profiling, KiCad PCB, and 3D-printed pocket puck enclosure
 - [ ] **Phase 4 (Mobile Companion App):** Cross-platform React Native or Flutter app with BLE ingest, SQLite run archive, Google Maps rendering, and Apple HealthKit / Android Health Connect (Google & Samsung Health) sync
 - [ ] **Phase 5 (Live SLM/LLM Coach & Field Alpha):** Connect Ollama/Gemini/OpenAI provider and tune `CleanupConfig` thresholds across real pocket runs
+- [ ] **v2 Hardware (Future — `LIS2DW12` IMU):** Add an ultra-low-power 3-axis accelerometer for step counts, running cadence (`spm`), wake-on-motion, and stationary gating
 
 See the [open issues](https://github.com/sk-shiven/Trace/issues) for a full list of proposed features and known issues.
 
