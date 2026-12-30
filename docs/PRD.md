@@ -95,9 +95,11 @@ Runners who want to leave their phone behind and avoid notification-heavy, expen
 | **FR-5** | **4-Stage Cleanup Pipeline** | Sequential execution of (1) outlier rejection (`> 9.5 m/s`), (2) stationary drift dead-zone (`< 0.5 m/s` window), (3) 2D Kalman smoothing in ENU meters, and (4) post-metrics RDP simplification (`3–5 m` tolerance). |
 | **FR-6** | **Metrics & Map Export** | Haversine distance & moving time over smoothed track, interpolated per-km splits, Google Maps encoded polyline, plus GPX/GeoJSON export. |
 | **FR-7** | **SLM/LLM Coach Layer** | Accepts compact rolling metrics JSON (weekly volume, pace delta, final-km fade, days since hard effort; **zero raw lat/lon**), outputs 2–3 concrete `pre`/`mid`/`post` adjustments with offline deterministic fallback. |
+| **FR-8** | **Health Ecosystem Sync** | Opt-in post-cleanup export of `cleaned.smoothed` running workouts, distance, moving time, and routes to **Apple HealthKit** (`HKWorkout` + `HKWorkoutRouteBuilder`) and **Android Health Connect** (`ExerciseSessionRecord`, `DistanceRecord`, `ExerciseRoute`, shared with **Google** and **Samsung Health**), plus optional read of resting HR, sleep, and daily steps into the `FR-7` coach JSON. |
 
 ### Edge Cases, Permissions & Content Needs
 * **BLE Permissions:** Companion mobile app requires OS Bluetooth scan/connect permissions (and coarse location permission on older Android versions) strictly during user-initiated Sync.
+* **Health Platform Permissions & Declarations:** Opt-in **Apple HealthKit** (`NSHealthShareUsageDescription`, `NSHealthUpdateUsageDescription`) and **Android Health Connect** (`WRITE_EXERCISE`, `WRITE_DISTANCE`, `WRITE_EXERCISE_ROUTE`, plus optional read scopes for resting HR, sleep, and steps); Android release builds require the Google Play Console Health Apps declaration, and legacy Google Fit APIs are excluded in favor of Health Connect (which also syncs natively with Samsung Health).
 * **Accessibility & Sensory Design:** Screenless device relies on unambiguous tactile differentiation (button spacing + 2-short vs. 1-long haptics) and colorblind-friendly flash patterns (pulse vs. solid vs. fast blink) rather than color alone.
 * **Localization:** Metric units (`km`, `min/km`) as default core representation with companion display support for imperial (`mi`, `min/mi`) in mobile UI.
 
@@ -121,7 +123,7 @@ Runners who want to leave their phone behind and avoid notification-heavy, expen
 1. **Phase 0 — Host Core & Simulation (Complete):** Portable C99 FSM/logger/BLE core, Python 4-stage pipeline, web `.bin` inspector, and GitHub Actions CI.
 2. **Phase 1 — `nRF52840` Breadboard EVT & Desktop `bleak` Sync:** Implement `TraceHal` board drivers on `nRF52840` + `NEO-M8N` and sync real `.bin` runs to Python/Web inspector.
 3. **Phase 2 — Field Alpha Cohort (5–10 runners, 3D-printed puck):** Validate pocket antenna lock, battery curve, and tune `CleanupConfig` parameters across urban/tree-cover routes.
-4. **Phase 3 — Mobile App Beta (React Native / Flutter) & Custom PCB:** Ship BLE mobile ingest, Google Maps polyline UI, persistent run history, and live SLM/LLM coaching.
+4. **Phase 3 — Mobile App Beta (React Native / Flutter) & Custom PCB:** Ship BLE mobile ingest, Google Maps polyline UI, persistent run history, Apple HealthKit + Android Health Connect (Google & Samsung Health) sync, and live SLM/LLM coaching.
 5. **Rollback & Documentation:** Firmware supports DFU/UF2 bootloader recovery; `.bin` format versions (`version` byte in `TRCE` header) allow non-breaking parser upgrades without losing archived raw runs.
 
 ---

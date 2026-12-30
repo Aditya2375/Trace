@@ -177,7 +177,7 @@ Priority order: **`nRF52840` primary firmware &rarr; Python/Web live BLE sync &r
 - [ ] **Phase 1 (`nRF52840` Firmware Bring-Up):** Implement `TraceHal` GPIO/debounce, `NEO-M8N`/`L86` UART parser, LittleFS/QSPI flash storage, BLE GATT server (`6E400001-...`), and LED/haptic PWM (followed by `ESP32-C3` parity)
 - [ ] **Phase 2 (Python & Web Live BLE Sync):** Add live `bleak` GATT scan/transfer/ACK loop (`trace sync`) and Web Bluetooth / map tile toggle in `web/`
 - [ ] **Phase 3 (Hardware & Enclosure):** Breadboard EVT prototype, power profiling, KiCad PCB, and 3D-printed pocket puck enclosure
-- [ ] **Phase 4 (Mobile Companion App):** Cross-platform React Native or Flutter app with BLE ingest, SQLite run archive, and Google Maps rendering
+- [ ] **Phase 4 (Mobile Companion App):** Cross-platform React Native or Flutter app with BLE ingest, SQLite run archive, Google Maps rendering, and Apple HealthKit / Android Health Connect (Google & Samsung Health) sync
 - [ ] **Phase 5 (Live SLM/LLM Coach & Field Alpha):** Connect Ollama/Gemini/OpenAI provider and tune `CleanupConfig` thresholds across real pocket runs
 
 See the [open issues](https://github.com/sk-shiven/Trace/issues) for a full list of proposed features and known issues.

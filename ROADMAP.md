@@ -67,6 +67,9 @@ This roadmap tracks what is complete and what remains to take **Trace** from a h
 - [ ] Port or bind 4-stage GPS cleanup pipeline and per-km split view to mobile client
 - [ ] Add A-GPS ephemeris fetch + automatic pre-run push during Sync
 - [ ] Add unit preferences (`km` / `mi`) and GPX/Strava-compatible file export
+- [ ] Integrate iOS **Apple Health (`HealthKit`)** workout + `HKWorkoutRouteBuilder` sync (writing `cleaned.smoothed` routes, moving time, and distance)
+- [ ] Integrate Android **Health Connect** (`ExerciseSessionRecord`, `DistanceRecord`, `ExerciseRoute`) covering both **Google** and **Samsung Health** (`Settings → Health Connect`), including Play Console Health Apps declaration and a thin native Swift/Kotlin bridge where cross-platform wrapper route APIs lag
+- [ ] Add optional bi-directional HealthKit / Health Connect reads (resting HR, sleep duration, daily steps) to enrich the compact SLM Coach summary JSON (`coach.py`) without adding sensors to the puck
 
 ---
 
