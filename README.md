@@ -152,7 +152,19 @@ PYTHONPATH=companion python3 -m trace_pipeline.cli analyze samples/demo_run.bin 
   --export-json /tmp/run_summary.json
 ```
 
-### 2. Inspect Routes in the Browser (TypeScript + React)
+### 2. Sync Runs off the Puck over BLE
+
+With `bleak` installed (`pip install -e './companion[ble]'`), press **Sync** on the puck and pull pending runs over Bluetooth. Each session is CRC-32 verified and written to the archive before the puck is told to erase it, so a dropped connection never costs a run:
+
+```sh
+PYTHONPATH=companion python3 -m trace_pipeline.cli sync --scan
+PYTHONPATH=companion python3 -m trace_pipeline.cli sync --address AA:BB:CC:DD:EE:FF --out-dir runs
+PYTHONPATH=companion python3 -m trace_pipeline.cli analyze runs/trace-00042-1767000000.bin --demo-history
+```
+
+Use `--no-ack` to download and verify without deleting anything from the puck.
+
+### 3. Inspect Routes in the Browser (TypeScript + React)
 
 Run the TypeScript route & cleanup dashboard locally and load `samples/demo_run.bin` (or click **Run Synthetic Demo**):
 

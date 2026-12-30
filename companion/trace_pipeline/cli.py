@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 from pathlib import Path
 from typing import List
@@ -98,6 +99,61 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_sync(args: argparse.Namespace) -> int:
+    from .ble_client import BleakLink, SyncError, TraceSyncClient, scan_devices
+
+    async def run() -> int:
+        if args.scan:
+            devices = await scan_devices(timeout=args.scan_timeout)
+            if not devices:
+                print("No Trace puck found. Press Sync on the puck and try again.")
+                return 1
+            for device in devices:
+                rssi = f"{device.rssi} dBm" if device.rssi is not None else "rssi unknown"
+                print(f"{device.address}  {device.name}  {rssi}")
+            return 0
+
+        link = await BleakLink.connect(
+            address=args.address, name=args.name, scan_timeout=args.scan_timeout
+        )
+        try:
+            client = TraceSyncClient(
+                link, on_event=lambda message: print(f"  · {message}")
+            )
+            report = await client.sync(
+                Path(args.out_dir),
+                set_time=not args.no_set_time,
+                acknowledge=not args.no_ack,
+            )
+        finally:
+            await link.close()
+
+        print(
+            f"Synced {len(report.saved)}/{report.listed} session(s) into {args.out_dir}"
+            + ("" if report.end_sync_sent else " (sync did not close cleanly)")
+        )
+        for saved in report.saved:
+            suffix = " [truncated: recording ended mid-run]" if saved.truncated else ""
+            state = "deleted from puck" if saved.deleted_on_device else "kept on puck"
+            print(
+                f"  #{saved.session_id}: {saved.points} points, {saved.size_bytes} B, "
+                f"crc 0x{saved.crc32:08X} -> {saved.path} ({state}){suffix}"
+            )
+            print(f"      next: trace analyze {saved.path}")
+        for failed in report.failed:
+            print(f"  #{failed.session_id} kept on the puck: {failed.reason}")
+        return 0 if report.ok else 1
+
+    try:
+        return asyncio.run(run())
+    except ImportError as exc:
+        print(exc)
+        return 1
+    except (SyncError, asyncio.TimeoutError) as exc:
+        print(f"Sync failed: {exc}")
+        return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="trace", description="Trace GPS Puck Companion CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -122,6 +178,22 @@ def build_parser() -> argparse.ArgumentParser:
     an.add_argument("--export-gpx", help="Write smoothed route to GPX")
     an.add_argument("--export-json", help="Write full metrics and coaching JSON")
     an.set_defaults(func=cmd_analyze)
+
+    sync = sub.add_parser(
+        "sync", help="Pull pending runs off the puck over BLE and verify their CRC-32"
+    )
+    sync.add_argument("--address", help="BLE address of the puck (skips the name scan)")
+    sync.add_argument("--name", default="Trace-GPS", help="Advertised name to scan for")
+    sync.add_argument("--scan", action="store_true", help="List nearby Trace pucks and exit")
+    sync.add_argument("--scan-timeout", type=float, default=8.0)
+    sync.add_argument("--out-dir", default="runs", help="Run archive directory")
+    sync.add_argument(
+        "--no-ack",
+        action="store_true",
+        help="Download and verify without erasing runs from the puck",
+    )
+    sync.add_argument("--no-set-time", action="store_true", help="Skip the RTC update")
+    sync.set_defaults(func=cmd_sync)
 
     return parser
 
