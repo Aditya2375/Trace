@@ -10,15 +10,19 @@ import {
   generateLocalCoaching,
   runCleanupPipeline,
 } from "./lib/pipeline";
+import {
+  ROUTE_WAITLIST,
+  normalizePath,
+  resolveRoute,
+} from "./lib/routing";
 import type { CleanupConfig, CleanupStage, ParsedBinSession } from "./types/trace";
 
 const WaitlistPage = lazy(() =>
   import("./components/WaitlistPage").then((m) => ({ default: m.WaitlistPage }))
 );
-
-function isWaitlistPath(pathname: string): boolean {
-  return pathname === "/waitlist" || pathname.startsWith("/waitlist/");
-}
+const NotFoundPage = lazy(() =>
+  import("./components/NotFoundPage").then((m) => ({ default: m.NotFoundPage }))
+);
 
 function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
   const [session, setSession] = useState<ParsedBinSession>(() => generateDemoSession());
@@ -87,11 +91,11 @@ function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
 
         <div className="actions">
           <a
-            href="/waitlist"
+            href={ROUTE_WAITLIST}
             className="btn btn-secondary nav-pill-link"
             onClick={(e) => {
               e.preventDefault();
-              onNavigate("/waitlist");
+              onNavigate(ROUTE_WAITLIST);
             }}
           >
             Join Waitlist
@@ -186,12 +190,25 @@ function Dashboard({ onNavigate }: { onNavigate: (path: string) => void }) {
 
 export default function App() {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
+  const route = resolveRoute(pathname);
 
   useEffect(() => {
-    document.title = isWaitlistPath(pathname)
-      ? "Trace — Screenless 3-Button GPS Running Puck"
-      : "Trace — Offline GPS Puck Route Inspector";
-  }, [pathname]);
+    if (route === "redirect-waitlist") {
+      const target = `${ROUTE_WAITLIST}${window.location.search}${window.location.hash}`;
+      window.history.replaceState({}, "", target);
+      setPathname(ROUTE_WAITLIST);
+    }
+  }, [route]);
+
+  useEffect(() => {
+    if (route === "waitlist" || route === "redirect-waitlist") {
+      document.title = "Trace — Screenless 3-Button GPS Running Puck";
+    } else if (route === "live-demo") {
+      document.title = "Trace — Offline GPS Puck Live Demo";
+    } else {
+      document.title = "404 — Route Not Found · Trace";
+    }
+  }, [route]);
 
   useEffect(() => {
     const onPop = () => setPathname(window.location.pathname);
@@ -199,16 +216,31 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const navigate = (path: string) => {
-    if (path !== window.location.pathname) {
-      window.history.pushState({}, "", path);
-      setPathname(path);
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const navigate = (target: string) => {
+    const parsed = new URL(target, window.location.origin);
+    const nextPath = parsed.pathname;
+    const nextFull = `${nextPath}${parsed.search}${parsed.hash}`;
+    const currentFull = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (nextFull !== currentFull) {
+      window.history.pushState({}, "", nextFull);
+      setPathname(nextPath);
+    }
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (parsed.hash) {
+      requestAnimationFrame(() => {
+        const el = document.getElementById(parsed.hash.slice(1));
+        if (el) {
+          el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+        }
+      });
+    } else {
       window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
     }
   };
 
-  if (isWaitlistPath(pathname)) {
+  if (route === "waitlist" || route === "redirect-waitlist") {
     return (
       <Suspense fallback={null}>
         <WaitlistPage onNavigate={navigate} />
@@ -216,5 +248,13 @@ export default function App() {
     );
   }
 
-  return <Dashboard onNavigate={navigate} />;
+  if (route === "live-demo") {
+    return <Dashboard onNavigate={navigate} />;
+  }
+
+  return (
+    <Suspense fallback={null}>
+      <NotFoundPage pathname={normalizePath(pathname)} onNavigate={navigate} />
+    </Suspense>
+  );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ROUTE_LIVE_DEMO, ROUTE_WAITLIST } from "../lib/routing";
 import {
   fetchWaitlistCount,
   isValidEmail,
   submitWaitlistSignup,
   type WaitlistResult,
 } from "../lib/supabase";
+import { TraceLogoMark } from "./TraceLogoMark";
 
 interface WaitlistPageProps {
   onNavigate: (path: string) => void;
@@ -106,34 +108,25 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
 
       <header className="wl-nav">
         <a
-          href="/waitlist"
+          href={ROUTE_WAITLIST}
           aria-current="page"
           className="wl-brand"
           onClick={(e) => {
             e.preventDefault();
-            onNavigate("/waitlist");
+            onNavigate(ROUTE_WAITLIST);
           }}
         >
-          <svg width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <path
-              d="M12 24C19 24 22 30 16 37C10 44 17 51 24 46C31 41 28 24 38 16C48 8 56 18 48 27C40 36 28 34 32 45C35 53 45 50 49 44"
-              stroke="#F26422"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-            />
-            <circle cx="11" cy="24" r="5" fill="#F26422" />
-            <polygon points="54,39 43,43 50,51" fill="#F26422" />
-          </svg>
+          <TraceLogoMark />
           <span>TRACE</span>
         </a>
 
         <nav className="wl-nav-right" aria-label="Primary">
           <a
-            href="/"
+            href={ROUTE_LIVE_DEMO}
             className="wl-nav-link"
             onClick={(e) => {
               e.preventDefault();
-              onNavigate("/");
+              onNavigate(ROUTE_LIVE_DEMO);
             }}
           >
             Live Route Demo
@@ -316,11 +309,11 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
                 >
                   <p>{result.message}</p>
                   <a
-                    href="/"
+                    href={ROUTE_LIVE_DEMO}
                     className="wl-alert-link"
                     onClick={(e) => {
                       e.preventDefault();
-                      onNavigate("/");
+                      onNavigate(ROUTE_LIVE_DEMO);
                     }}
                   >
                     Try the live route cleanup demo while you wait →
@@ -336,10 +329,10 @@ export function WaitlistPage({ onNavigate }: WaitlistPageProps) {
         <span>Open-source hardware &amp; firmware · Zero subscriptions</span>
         <div className="wl-footer-links">
           <a
-            href="/"
+            href={ROUTE_LIVE_DEMO}
             onClick={(e) => {
               e.preventDefault();
-              onNavigate("/");
+              onNavigate(ROUTE_LIVE_DEMO);
             }}
           >
             Live Route Demo

@@ -10,6 +10,7 @@ import {
   runCleanupPipeline,
 } from "./pipeline";
 import { xyToLatLon } from "./polyline";
+import { normalizePath, resolveRoute } from "./routing";
 import { isValidEmail } from "./supabase";
 import type { GeoPoint } from "../types/trace";
 
@@ -85,5 +86,19 @@ describe("Trace TypeScript pipeline", () => {
     expect(isValidEmail("  alex+batch1@example.co.uk  ")).toBe(true);
     expect(isValidEmail("bad-email")).toBe(false);
     expect(isValidEmail("a@b")).toBe(false);
+  });
+
+  it("resolves waitlist, live-demo, root redirect, and 404 routes", () => {
+    expect(normalizePath("/live-demo/")).toBe("/live-demo");
+    expect(normalizePath("/waitlist?ref=home#reserve")).toBe("/waitlist");
+    expect(resolveRoute("/")).toBe("redirect-waitlist");
+    expect(resolveRoute("/home")).toBe("redirect-waitlist");
+    expect(resolveRoute("/index.html")).toBe("redirect-waitlist");
+    expect(resolveRoute("/waitlist")).toBe("waitlist");
+    expect(resolveRoute("/waitlist/")).toBe("waitlist");
+    expect(resolveRoute("/live-demo")).toBe("live-demo");
+    expect(resolveRoute("/live-demo/")).toBe("live-demo");
+    expect(resolveRoute("/unknown-route")).toBe("not-found");
+    expect(resolveRoute("/waitlist/extra")).toBe("not-found");
   });
 });

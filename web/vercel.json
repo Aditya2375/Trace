@@ -1,4 +1,16 @@
 {
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/waitlist",
+      "permanent": false
+    },
+    {
+      "source": "/home",
+      "destination": "/waitlist",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",
