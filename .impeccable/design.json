@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Trace — Ordnance Survey Contour Folio",
+  "surface": "web/src/styles/waitlist.css",
+  "motion": {
+    "sequenceScrub": "gsap.ScrollTrigger (scrub: 0.3, end: +=115%)",
+    "meterTransition": "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)",
+    "reducedMotion": "disables pinning and scroll scrub; enables interactive phase jump & range scrub"
+  },
+  "focusRing": "2px solid #142538; outline-offset: 2px"
+}

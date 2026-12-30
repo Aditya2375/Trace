@@ -10,6 +10,7 @@ import {
   runCleanupPipeline,
 } from "./pipeline";
 import { xyToLatLon } from "./polyline";
+import { PUCK_SEQUENCE_MANIFEST } from "./frameManifest";
 import { normalizePath, resolveRoute } from "./routing";
 import { isValidEmail } from "./supabase";
 import type { GeoPoint } from "../types/trace";
@@ -100,5 +101,13 @@ describe("Trace TypeScript pipeline", () => {
     expect(resolveRoute("/live-demo/")).toBe("live-demo");
     expect(resolveRoute("/unknown-route")).toBe("not-found");
     expect(resolveRoute("/waitlist/extra")).toBe("not-found");
+  });
+
+  it("exposes 72 pre-rendered sequence frames with assembly and spin boundaries", () => {
+    expect(PUCK_SEQUENCE_MANIFEST.totalFrames).toBe(72);
+    expect(PUCK_SEQUENCE_MANIFEST.assemblyEndFrame).toBe(35);
+    expect(PUCK_SEQUENCE_MANIFEST.spinStartFrame).toBe(36);
+    expect(PUCK_SEQUENCE_MANIFEST.getFrameUrl(0)).toBe("/frames/sequence/frame-001.webp");
+    expect(PUCK_SEQUENCE_MANIFEST.getFrameUrl(71)).toBe("/frames/sequence/frame-072.webp");
   });
 });

@@ -1,4 +1,14 @@
 {
+  "crons": [
+    {
+      "path": "/api/cron/sync-noon-ist",
+      "schedule": "30 6 * * *"
+    },
+    {
+      "path": "/api/cron/sync-midnight-ist",
+      "schedule": "30 18 * * *"
+    }
+  ],
   "redirects": [
     {
       "source": "/",
@@ -13,7 +23,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

@@ -8,28 +8,34 @@ interface NotFoundPageProps {
 
 export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
   return (
-    <div className="wl-shell nf-shell">
+    <div className="os-shell nf-shell">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
 
-      <header className="wl-nav">
+      <header className="os-nav">
         <a
           href={ROUTE_WAITLIST}
-          className="wl-brand"
+          className="os-brand"
           onClick={(e) => {
             e.preventDefault();
             onNavigate(ROUTE_WAITLIST);
           }}
         >
-          <TraceLogoMark />
+          <TraceLogoMark size={28} />
           <span>TRACE</span>
         </a>
 
-        <nav className="wl-nav-right" aria-label="Primary">
+        <div className="os-grid-badge">
+          <span>HTTP 404</span>
+          <span aria-hidden="true">·</span>
+          <span>SIGNAL LOST</span>
+        </div>
+
+        <nav className="os-nav-right" aria-label="Primary">
           <a
             href={ROUTE_LIVE_DEMO}
-            className="wl-nav-link"
+            className="os-nav-link"
             onClick={(e) => {
               e.preventDefault();
               onNavigate(ROUTE_LIVE_DEMO);
@@ -39,7 +45,7 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
           </a>
           <a
             href={`${ROUTE_WAITLIST}#reserve`}
-            className="wl-nav-cta"
+            className="os-nav-cta"
             onClick={(e) => {
               e.preventDefault();
               onNavigate(`${ROUTE_WAITLIST}#reserve`);
@@ -50,32 +56,25 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
         </nav>
       </header>
 
-      <main className="wl-main nf-main" id="main-content">
+      <main className="os-main nf-main" id="main-content">
         <section className="nf-grid" aria-labelledby="not-found-heading">
           <div className="nf-copy">
-            <div className="nf-status-pill">
-              <span className="nf-led" aria-hidden="true" />
-              <span>SIGNAL LOST · HTTP 404</span>
-            </div>
+            <h1 id="not-found-heading">Off the trace.</h1>
 
-            <h1 id="not-found-heading">
-              Off the <em>trace.</em>
-            </h1>
-
-            <p className="wl-lead">
+            <p className="os-hero-lead">
               No GPS lock at this coordinate. The page you tried to open does not
               exist on this device, or the link has moved.
             </p>
 
             <div className="nf-path-box" aria-label="Requested path">
               <span className="nf-path-label">ROUTE</span>
-              <code className="nf-path-value">{pathname}</code>
+              <code>{pathname}</code>
             </div>
 
             <div className="nf-actions">
               <a
                 href={ROUTE_WAITLIST}
-                className="wl-hero-btn"
+                className="os-hero-btn"
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate(ROUTE_WAITLIST);
@@ -96,10 +95,10 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
             </div>
           </div>
 
-          <figure className="wl-cad-frame nf-visual-card" aria-hidden="true">
+          <figure className="nf-visual-card" aria-hidden="true">
             <div className="nf-radar">
               <svg viewBox="0 0 360 280" fill="none" className="nf-track-svg">
-                <g stroke="rgba(255,255,255,0.06)" strokeWidth="1">
+                <g stroke="rgba(20,37,56,0.1)" strokeWidth="1">
                   <line x1="0" y1="70" x2="360" y2="70" />
                   <line x1="0" y1="140" x2="360" y2="140" />
                   <line x1="0" y1="210" x2="360" y2="210" />
@@ -110,26 +109,26 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
 
                 <path
                   d="M36 226 C72 214, 88 170, 126 164 C162 158, 178 192, 212 162"
-                  stroke="#F26422"
+                  stroke="#E0522B"
                   strokeWidth="4.5"
                   strokeLinecap="round"
                 />
                 <path
                   d="M212 162 C240 138, 256 96, 294 82"
-                  stroke="#F26422"
+                  stroke="#142538"
                   strokeOpacity="0.45"
-                  strokeWidth="3.5"
+                  strokeWidth="3"
                   strokeLinecap="round"
                   strokeDasharray="7 9"
                 />
 
-                <circle cx="36" cy="226" r="6" fill="#F26422" />
-                <circle cx="212" cy="162" r="5" fill="#F3F1EC" />
+                <circle cx="36" cy="226" r="6" fill="#E0522B" />
+                <circle cx="212" cy="162" r="5" fill="#142538" />
                 <circle
                   cx="294"
                   cy="82"
                   r="18"
-                  stroke="#F26422"
+                  stroke="#E0522B"
                   strokeOpacity="0.32"
                   strokeWidth="2"
                 />
@@ -137,14 +136,14 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
                   cx="294"
                   cy="82"
                   r="7"
-                  fill="#111317"
-                  stroke="#F26422"
+                  fill="#F4F1E8"
+                  stroke="#E0522B"
                   strokeWidth="3"
                 />
                 <text
                   x="275"
                   y="54"
-                  fill="#FF9462"
+                  fill="#142538"
                   fontFamily="IBM Plex Mono, monospace"
                   fontSize="13"
                   fontWeight="600"
@@ -153,7 +152,7 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
                 </text>
               </svg>
             </div>
-            <figcaption className="wl-cad-caption">
+            <figcaption className="nf-caption">
               <span>WAYPOINT · NOT FOUND</span>
               <span>/WAITLIST · /LIVE-DEMO</span>
             </figcaption>
@@ -161,9 +160,9 @@ export function NotFoundPage({ pathname, onNavigate }: NotFoundPageProps) {
         </section>
       </main>
 
-      <footer className="wl-footer">
-        <span>Open-source hardware &amp; firmware · Zero subscriptions</span>
-        <div className="wl-footer-links">
+      <footer className="os-footer">
+        <span>Open-source hardware &amp; C99 firmware · Zero subscriptions</span>
+        <div className="os-footer-links">
           <a
             href={ROUTE_WAITLIST}
             onClick={(e) => {
