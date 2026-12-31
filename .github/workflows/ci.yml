@@ -163,7 +163,7 @@ jobs:
 
   companion-python-compat:
     name: Companion Python 3.9 Compat
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
 
