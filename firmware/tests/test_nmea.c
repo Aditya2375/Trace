@@ -375,6 +375,118 @@ static void test_ubx_between_sentences_does_not_break_nmea(void) {
     printf("[PASS] test_ubx_between_sentences_does_not_break_nmea\n");
 }
 
+static void test_ubx_zero_length_payload_is_delivered(void) {
+    TraceNmeaParser parser;
+    Capture cap;
+    uint8_t frame[8];
+
+    memset(&cap, 0, sizeof(cap));
+    trace_nmea_init(&parser, &cap);
+    parser.on_ubx = on_ubx;
+
+    /* A frame with no payload still ends in two checksum bytes. The parser
+       must go straight to them instead of waiting for payload that will
+       never arrive. */
+    build_ubx(0x05u, 0x01u, NULL, 0u, frame, sizeof(frame));
+    trace_nmea_feed(&parser, frame, 8u);
+    parser.on_sentence = on_sentence;
+    assert(cap.ubx_count == 1);
+    assert(cap.ubx_class == 0x05u);
+    assert(cap.ubx_id == 0x01u);
+    assert(cap.ubx_len == 0u);
+    assert(parser.stats.ubx_frames_ok == 1u);
+    assert(parser.stats.ubx_frames_bad == 0u);
+    assert(parser.ubx_state == 0u);
+
+    /* Back in NMEA mode: the sentence that follows still parses. */
+    feed_sentence(&parser, "GPGGA,120000.00,1000.0000,N,02000.0000,E,1,06,1.0,100.0,M,,M,,");
+    assert(cap.sentence_count == 1);
+    printf("[PASS] test_ubx_zero_length_payload_is_delivered\n");
+}
+
+static void test_ubx_oversize_payload_is_rejected(void) {
+    TraceNmeaParser parser;
+    Capture cap;
+    uint8_t payload[300];
+    uint8_t frame[320];
+
+    memset(&cap, 0, sizeof(cap));
+    memset(payload, 0x5Au, sizeof(payload));
+    trace_nmea_init(&parser, &cap);
+    parser.on_sentence = on_sentence;
+    parser.on_ubx = on_ubx;
+
+    /* Longer than the payload buffer: the frame is drained and counted, and
+       no part of it reaches the callback. */
+    build_ubx(0x01u, 0x07u, payload, (uint16_t)sizeof(payload), frame, sizeof(frame));
+    trace_nmea_feed(&parser, frame, sizeof(payload) + 8u);
+    assert(cap.ubx_count == 0);
+    assert(parser.stats.ubx_frames_ok == 0u);
+    assert(parser.stats.ubx_frames_bad == 1u);
+    assert(parser.ubx_state == 0u);
+
+    feed_sentence(&parser, "GPGGA,120000.00,1000.0000,N,02000.0000,E,1,06,1.0,100.0,M,,M,,");
+    assert(cap.sentence_count == 1);
+    assert(parser.stats.sentences_bad == 0u);
+    printf("[PASS] test_ubx_oversize_payload_is_rejected\n");
+}
+
+static void test_interrupted_sentence_before_ubx_is_dropped(void) {
+    TraceNmeaParser parser;
+    Capture cap;
+    char line[160];
+    uint8_t frame[16];
+    const uint8_t payload[2] = {0x01u, 0x02u};
+    size_t split;
+
+    memset(&cap, 0, sizeof(cap));
+    trace_nmea_init(&parser, &cap);
+    parser.on_sentence = on_sentence;
+    parser.on_ubx = on_ubx;
+
+    /* A sentence cut in half by a UBX frame must not be glued back together
+       around it: the stale remainder would otherwise parse as a valid
+       sentence carrying the wrong fields. */
+    build_sentence("GPGGA,120000.00,1000.0000,N,02000.0000,E,1,06,1.0,100.0,M,,M,,",
+                   line, sizeof(line));
+    split = 20u;
+    trace_nmea_feed(&parser, (const uint8_t *)line, split);
+    build_ubx(0x0Au, 0x04u, payload, 2u, frame, sizeof(frame));
+    trace_nmea_feed(&parser, frame, 10u);
+    trace_nmea_feed(&parser, (const uint8_t *)&line[split], strlen(line) - split);
+    feed_text(&parser, "\r\n");
+
+    assert(cap.ubx_count == 1);
+    assert(cap.sentence_count == 0);
+    assert(parser.stats.sentences_ok == 0u);
+    assert(parser.stats.sentences_bad == 0u);
+
+    /* The next whole sentence is unaffected. */
+    feed_sentence(&parser, "GPGGA,120000.00,1000.0000,N,02000.0000,E,1,06,1.0,100.0,M,,M,,");
+    assert(cap.sentence_count == 1);
+    printf("[PASS] test_interrupted_sentence_before_ubx_is_dropped\n");
+}
+
+static void test_gga_with_empty_fix_quality_clears_previous_fix(void) {
+    TraceNmeaParser parser;
+    Capture cap;
+
+    memset(&cap, 0, sizeof(cap));
+    trace_nmea_init(&parser, &cap);
+    parser.on_sentence = on_sentence;
+
+    feed_sentence(&parser, "GPGGA,120000.00,1000.0000,N,02000.0000,E,1,06,1.0,100.0,M,,M,,");
+    assert(cap.last_fix.has_position);
+    assert(cap.last_fix.fix_quality == 1u);
+
+    /* Empty quality indicator: the module has no fix, so the earlier position
+       must not survive in the accumulated state. */
+    feed_sentence(&parser, "GPGGA,120001.00,1000.0000,N,02000.0000,E,,,,,,M,,M,,");
+    assert(!cap.last_fix.has_position);
+    assert(cap.last_fix.fix_quality == 0u);
+    printf("[PASS] test_gga_with_empty_fix_quality_clears_previous_fix\n");
+}
+
 static void test_fix_to_point_requires_position_and_time(void) {
     TraceGpsFix fix;
     GpsPoint point;
@@ -449,6 +561,10 @@ int main(void) {
     test_overlong_line_resyncs_on_next_sentence();
     test_ubx_frames_are_framed_and_verified();
     test_ubx_between_sentences_does_not_break_nmea();
+    test_ubx_zero_length_payload_is_delivered();
+    test_ubx_oversize_payload_is_rejected();
+    test_interrupted_sentence_before_ubx_is_dropped();
+    test_gga_with_empty_fix_quality_clears_previous_fix();
     test_fix_to_point_requires_position_and_time();
     test_end_to_end_uart_stream();
     printf("All Trace NMEA/UBX parser tests passed.\n");

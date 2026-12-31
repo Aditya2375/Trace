@@ -221,6 +221,10 @@ static void handle_gga(TraceNmeaParser *parser, const char *body, size_t len) {
     if (field_at(body, len, 5u, &f) && f.len == 1u && f.p[0] >= '0' &&
         f.p[0] <= '8') {
         parser->fix.fix_quality = (uint8_t)(f.p[0] - '0');
+    } else {
+        /* An empty or invalid quality indicator means this sentence reports
+           no fix, so an earlier one must not keep a stale position alive. */
+        parser->fix.fix_quality = 0u;
     }
 
     NmeaField lat_field;
@@ -473,6 +477,11 @@ static void ubx_feed(TraceNmeaParser *parser, uint8_t byte) {
         if (byte == TRACE_UBX_SYNC2) {
             parser->ubx_state = 2u;
             parser->ubx_header_len = 0u;
+            /* The frame cut the sentence short; its remainder must not be
+               stitched onto the next one. */
+            parser->line_active = false;
+            parser->line_len = 0u;
+            parser->line_overflow = false;
         } else {
             parser->stats.ubx_frames_bad++;
             ubx_reset(parser);
@@ -486,11 +495,26 @@ static void ubx_feed(TraceNmeaParser *parser, uint8_t byte) {
                                          ((uint16_t)parser->ubx_header[3] << 8));
             parser->ubx_pos = 0u;
             parser->ubx_skip = 0u;
-            parser->ubx_state = (parser->ubx_len > TRACE_UBX_PAYLOAD_MAX) ? 5u : 3u;
+            if (parser->ubx_len > TRACE_UBX_PAYLOAD_MAX) {
+                parser->ubx_state = 5u;
+            } else if (parser->ubx_len == 0u) {
+                /* No payload: the checksum follows the header directly. */
+                parser->ubx_cksum_len = 0u;
+                parser->ubx_state = 4u;
+            } else {
+                parser->ubx_state = 3u;
+            }
         }
         break;
 
     case 3u: /* payload */
+        if (parser->ubx_pos >= TRACE_UBX_PAYLOAD_MAX) {
+            /* Cannot happen for a frame that passed the length check above;
+               drop it rather than write past the buffer. */
+            parser->stats.ubx_frames_bad++;
+            ubx_reset(parser);
+            break;
+        }
         parser->ubx_buf[parser->ubx_pos++] = byte;
         if (parser->ubx_pos == parser->ubx_len) {
             parser->ubx_cksum_len = 0u;
