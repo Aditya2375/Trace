@@ -121,6 +121,21 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         (void)trace_ble_sync_handle_rx(&sync, data, mid);
         (void)trace_ble_sync_handle_rx(&sync, data + mid, size - mid);
     }
+
+    /* Fuzz state-machine transitions using fuzzer bytes */
+    TraceFsm fsm;
+    trace_fsm_init(&fsm, &hal, 1u);
+    for (size_t i = 0u; i < size && i < 32u; i++) {
+        TraceEvent evt = {.type = (TraceEventType)(data[i] % (TRACE_EVT_TICK + 1))};
+        if (evt.type == TRACE_EVT_GPS_SAMPLE) {
+            evt.sample.timestamp_unix = 1767000000u + (uint32_t)i;
+            evt.sample.lat_e7 = 377749000;
+            evt.sample.lon_e7 = -1224194000;
+        }
+        board.time_ms += (uint64_t)data[i] * 1000u;
+        trace_fsm_handle_event(&fsm, &evt);
+    }
+
     (void)trace_crc32(data, size);
     return 0;
 }
