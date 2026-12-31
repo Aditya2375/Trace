@@ -62,7 +62,7 @@ jobs:
         run: |
           make -C firmware clean
           make -C firmware CC=gcc CFLAGS="-std=c99 -Wall -Wextra -Werror -pedantic -O0 -g --coverage -Icore" test
-          gcovr --root . --filter 'firmware/core/' --branches --fail-under-line 85
+          gcovr --root . --filter 'firmware/core/' --txt-metric branch --fail-under-line 85
           rm -f firmware/*.gcda firmware/*.gcno *.gcda *.gcno
           make -C firmware clean
 
