@@ -1,0 +1,111 @@
+name: Trace CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package-software:
+    name: Package Web & Companion Artifacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build and smoke-test Python companion wheel & sdist
+        run: |
+          python3 -m pip install --upgrade pip build
+          python3 -m build companion --outdir dist/companion
+          python3 -m venv /tmp/wheel-check
+          /tmp/wheel-check/bin/pip install dist/companion/*.whl
+          /tmp/wheel-check/bin/trace --help >/dev/null
+          /tmp/wheel-check/bin/trace simulate -o /tmp/wheel_demo.bin
+          /tmp/wheel-check/bin/trace analyze /tmp/wheel_demo.bin --demo-history >/dev/null
+
+      - name: Build and package Web Dashboard production bundle
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          mkdir -p ../dist/web
+          tar -czf ../dist/web/trace-web-dist.tar.gz -C dist .
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: trace-release-artifacts
+          path: dist/
+          retention-days: 14
+
+  deploy-vercel:
+    name: Deploy Web to Vercel
+    needs: package-software
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Deploy web/ to Vercel production (when VERCEL_TOKEN is configured)
+        working-directory: web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "Vercel CLI secrets not configured; relying on Vercel Git integration for main branch deploys."
+            exit 0
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+  github-release:
+    name: Publish GitHub Release
+    needs: package-software
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: trace-release-artifacts
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG_NAME" \
+            release-assets/companion/* \
+            release-assets/web/trace-web-dist.tar.gz \
+            --title "Trace $TAG_NAME" \
+            --generate-notes

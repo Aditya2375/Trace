@@ -187,9 +187,21 @@ def generate_llm_coaching(
     try:
         raw_reply = provider_fn(prompt)
         parsed = json.loads(raw_reply)
-        adjustments = parsed.get("adjustments", [])
+        if not isinstance(parsed, dict):
+            return generate_local_coaching(payload)
+        raw_adjustments = parsed.get("adjustments", [])
         summary = str(parsed.get("summary", "")).strip()
-        if summary and isinstance(adjustments, list) and len(adjustments) >= 2:
+        valid_phases = {"pre", "mid", "post"}
+        adjustments: List[dict] = []
+        if isinstance(raw_adjustments, list):
+            for item in raw_adjustments:
+                if not isinstance(item, dict):
+                    continue
+                phase = str(item.get("phase", "")).strip().lower()
+                action = str(item.get("action", "")).strip()
+                if phase in valid_phases and action:
+                    adjustments.append({"phase": phase, "action": action})
+        if summary and len(adjustments) >= 2:
             return CoachAdvice(
                 summary=summary, adjustments=adjustments[:3], source="llm-provider"
             )
