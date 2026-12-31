@@ -21,10 +21,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Ensure Clang is available
+      - name: Install C static analysis & coverage tools (clang, cppcheck, gcovr)
         run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck gcovr
           if ! command -v clang >/dev/null 2>&1; then
-            sudo apt-get update
             sudo apt-get install -y clang
           fi
 
@@ -34,6 +35,14 @@ jobs:
             echo "Error: firmware/core/ must remain hardware-agnostic (use firmware/core/hal.h)."
             exit 1
           fi
+
+      - name: Run C static analyzers (GCC -fanalyzer, Clang --analyze, cppcheck)
+        run: |
+          gcc -fanalyzer -std=c99 -Wall -Wextra -Werror -pedantic -Ifirmware/core -c firmware/core/*.c
+          rm -f *.o
+          clang --analyze -std=c99 -Wall -Wextra -Werror -pedantic -Ifirmware/core firmware/core/*.c firmware/tests/*.c
+          rm -f *.plist
+          cppcheck --enable=warning,performance,portability --error-exitcode=1 --inline-suppr -I firmware/core firmware/core/
 
       - name: Build and run C99 host unit tests (GCC)
         run: make -C firmware CC=gcc test
@@ -48,6 +57,25 @@ jobs:
           make -C firmware clean
           make -C firmware CC=gcc CFLAGS="-std=c99 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Icore" test
           make -C firmware clean
+
+      - name: Run C99 branch & line coverage gate (gcovr)
+        run: |
+          make -C firmware clean
+          make -C firmware CC=gcc CFLAGS="-std=c99 -Wall -Wextra -Werror -pedantic -O0 -g --coverage -Icore" test
+          gcovr --root . --filter 'firmware/core/' --txt-metric branch --fail-under-line 85
+          rm -f firmware/*.gcda firmware/*.gcno *.gcda *.gcno
+          make -C firmware clean
+
+      - name: Run coverage-guided libFuzzer harnesses (ASan + UBSan)
+        run: |
+          for fuzz_src in firmware/tests/fuzz_*.c; do
+            [ -f "$fuzz_src" ] || continue
+            echo "Fuzzing $fuzz_src for 10s..."
+            clang -fsanitize=fuzzer,address,undefined -std=c99 -Wall -Wextra -Werror -pedantic -O1 -g \
+              -Ifirmware/core firmware/core/*.c "$fuzz_src" -o /tmp/trace_fuzz
+            /tmp/trace_fuzz -max_total_time=10
+            rm -f /tmp/trace_fuzz
+          done
 
   firmware-targets:
     name: "Firmware Targets (Phase 1: nRF52840 & ESP32-C3)"
@@ -156,10 +184,12 @@ jobs:
           print("CLI export validation passed.")
           PY
 
-      - name: Verify optional [ble,dev] extras and pytest suite
+      - name: Verify optional [ble,dev] extras, ruff lint, hypothesis fuzz, and coverage gate
         run: |
           python3 -m pip install -e "./companion[ble,dev]"
-          pytest -v companion/tests
+          ruff check companion
+          coverage run -m pytest -v companion/tests
+          coverage report --include="companion/trace_pipeline/*" --show-missing --fail-under=85
 
   companion-python-compat:
     name: Companion Python 3.9 Compat
@@ -186,12 +216,13 @@ jobs:
           cache: "npm"
           cache-dependency-path: web/package-lock.json
 
-      - name: Install, typecheck, test, and build
+      - name: Install, lint, typecheck, test with coverage, and build
         working-directory: web
         run: |
           npm ci
+          npm run lint
           npm run typecheck
-          npm test
+          npm run test:coverage
           npm run build
           test -f dist/index.html
           test -f dist/trace-puck-cad.webp
@@ -254,7 +285,7 @@ jobs:
 
       - name: Ensure no build artifacts or secrets are tracked in Git
         run: |
-          bad_files=$(git ls-files | grep -E '(^firmware/build/|^web/dist/|^web/node_modules/|__pycache__/|\.pio/|\.o$|\.elf$|\.uf2$|^\.env$|/\.env$|\.env\.local$)' || true)
+          bad_files=$(git ls-files | grep -E '(^firmware/build/|^web/dist/|^web/coverage/|^web/node_modules/|__pycache__/|\.pio/|\.o$|\.elf$|\.uf2$|\.gcda$|\.gcno$|\.coverage$|^\.env$|/\.env$|\.env\.local$)' || true)
           if [ -n "$bad_files" ]; then
             echo "Error: build artifacts or local env files must not be committed:"
             echo "$bad_files"

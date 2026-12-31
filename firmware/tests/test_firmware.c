@@ -370,10 +370,99 @@ static void test_ble_sync_ack_invariant(void) {
     printf("[PASS] test_ble_sync_ack_invariant\n");
 }
 
+static void test_fsm_power_battery_and_ble_error_paths(void) {
+    MockBoard board;
+    TraceHal hal;
+    init_mock_hal(&board, &hal);
+    board.battery_pct = 15u; /* Low battery branch */
+
+    TraceFsm fsm;
+    trace_fsm_init(&fsm, &hal, 0u);
+    assert(fsm.next_session_id == 1u);
+
+    /* Short power press wakes and shows low battery */
+    TraceEvent evt = {.type = TRACE_EVT_BTN_POWER_SHORT};
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(fsm.state == TRACE_STATE_STANDBY_ACQUIRING);
+
+    /* Short power press while awake checks battery */
+    board.battery_pct = 90u;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(board.last_led == TRACE_LED_BATTERY_GOOD);
+
+    /* 3D fix then lost fix */
+    evt.type = TRACE_EVT_GPS_FIX_3D;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(fsm.has_3d_fix);
+    evt.type = TRACE_EVT_GPS_FIX_LOST;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(!fsm.has_3d_fix);
+    assert(board.last_led == TRACE_LED_ACQUIRING_PULSE);
+
+    /* Re-acquire fix, start recording, test timed tick flush, then power-off during recording */
+    evt.type = TRACE_EVT_GPS_FIX_3D;
+    trace_fsm_handle_event(&fsm, &evt);
+    evt.type = TRACE_EVT_BTN_START_STOP;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(fsm.state == TRACE_STATE_RECORDING);
+
+    TraceEvent s = {
+        .type = TRACE_EVT_GPS_SAMPLE,
+        .sample = {.timestamp_unix = board.rtc_unix, .lat_e7 = 377749000, .lon_e7 = -1224194000},
+    };
+    trace_fsm_handle_event(&fsm, &s);
+    board.time_ms += TRACE_FLUSH_INTERVAL_MS;
+    evt.type = TRACE_EVT_TICK;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(board.flash_write_calls >= 2);
+
+    evt.type = TRACE_EVT_BTN_POWER_LONG;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(fsm.state == TRACE_STATE_DEEP_SLEEP);
+    assert(!fsm.logger.active);
+
+    /* Enter BLE sync and exit via TRACE_EVT_BLE_SYNC_DONE */
+    trace_fsm_handle_event(&fsm, &evt);
+    evt.type = TRACE_EVT_BTN_SYNC;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(fsm.state == TRACE_STATE_BLE_SYNC);
+    evt.type = TRACE_EVT_BLE_SYNC_DONE;
+    trace_fsm_handle_event(&fsm, &evt);
+    assert(fsm.state == TRACE_STATE_STANDBY_ACQUIRING);
+
+    /* BLE sync malformed & missing-session edge cases */
+    TraceBleSync sync;
+    trace_ble_sync_init(&sync, &hal);
+    uint8_t short_pkt[2] = {0x01u, 0x00u};
+    assert(!trace_ble_sync_handle_rx(&sync, short_pkt, 2u));
+    assert(!trace_ble_sync_handle_rx(&sync, NULL, 0u));
+
+    uint8_t cmd[16];
+    make_cmd(cmd, 0x7Fu, NULL, 0u);
+    assert(!trace_ble_sync_handle_rx(&sync, cmd, 4u));
+
+    uint8_t missing_sid[4] = {99u, 0u, 0u, 0u};
+    make_cmd(cmd, TRACE_BLE_CMD_GET_SESSION, missing_sid, 4u);
+    assert(!trace_ble_sync_handle_rx(&sync, cmd, 8u));
+
+    uint8_t missing_ack[8] = {99u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    make_cmd(cmd, TRACE_BLE_CMD_ACK_SESSION, missing_ack, 8u);
+    assert(trace_ble_sync_handle_rx(&sync, cmd, 12u));
+    assert(board.notifies[board.notify_count - 1u][8] == TRACE_BLE_ACK_NOT_FOUND);
+
+    make_cmd(cmd, TRACE_BLE_CMD_SET_TIME, missing_sid, 2u);
+    assert(!trace_ble_sync_handle_rx(&sync, cmd, 6u));
+    make_cmd(cmd, TRACE_BLE_CMD_PUSH_AGPS, missing_sid, 1u);
+    assert(!trace_ble_sync_handle_rx(&sync, cmd, 5u));
+
+    printf("[PASS] test_fsm_power_battery_and_ble_error_paths\n");
+}
+
 int main(void) {
     test_struct_sizes_and_crc32();
     test_fsm_lifecycle_and_batch_flush();
     test_ble_sync_ack_invariant();
+    test_fsm_power_battery_and_ble_error_paths();
     printf("All Trace firmware core tests passed.\n");
     return 0;
 }

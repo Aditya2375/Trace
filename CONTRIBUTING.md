@@ -262,7 +262,7 @@ Before writing code, verify your design against Trace's invariants:
    make -C firmware test
    python3 -W error -m unittest discover -s companion/tests -v
    PYTHONPATH=companion python3 -m trace_pipeline.cli analyze samples/demo_run.bin --demo-history
-   (cd web && npm ci && npm run typecheck && npm test && npm run build)
+   (cd web && npm ci && npm run lint && npm run typecheck && npm run test:coverage && npm run build)
    ```
 
 ## 5. Get feedback from reviewers
@@ -282,14 +282,15 @@ Reviews exist to catch subtle embedded edge cases (flash wear, timer wraparound,
 
 ## 6. Pass CI and maintainer review
 
-Every Pull Request (including fork PRs from external contributors) automatically runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
-* `Firmware Core (C99)` — compiles and runs C99 host unit tests under `gcc`, `clang`, and `ASan + UBSan`, and verifies `firmware/core/` contains no vendor SDK `#include`s.
+Every Pull Request (including fork PRs from external contributors) automatically runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml):
+* `Firmware Core (C99)` — runs `gcc -fanalyzer`, `clang --analyze`, and `cppcheck`; compiles and runs C99 host unit tests under `gcc`, `clang`, and `ASan + UBSan`; enforces `gcovr` line/branch coverage (`>= 85%`); runs `libFuzzer` (`ASan + UBSan`) on every `firmware/tests/fuzz_*.c` harness; and verifies `firmware/core/` contains no vendor SDK `#include`s.
 * `Firmware Targets (Phase 1: nRF52840 & ESP32-C3)` — checks pin headers for duplicate GPIO assignments, compile-checks target HAL entrypoints, and runs PlatformIO builds when target `src/` exists.
-* `Companion Pipeline (Python)` — runs `companion/tests/` with warnings as errors, installs the package, smoke-tests `trace simulate` / `analyze` / `sync` exports, and verifies `[ble,dev]` extras with `pytest`.
+* `Companion Pipeline (Python)` — runs `companion/tests/` with warnings as errors, installs the package, smoke-tests `trace simulate` / `analyze` / `sync` exports, runs `ruff check`, and enforces `>= 85%` coverage with `pytest` + `hypothesis` property-based fuzzing (`[ble,dev]`).
 * `Companion Python 3.9 Compat` — verifies compatibility with the minimum supported Python version (`3.9`).
-* `Web Dashboard (TypeScript)` — runs `npm ci`, `npm run typecheck`, `npm test`, and `npm run build` in `web/`.
+* `Web Dashboard (TypeScript)` — runs `npm ci`, `npm run lint` (`oxlint`), `npm run typecheck`, `npm run test:coverage` (including `fast-check` fuzzing and `>= 80%` threshold), and `npm run build` in `web/`.
 * `Mobile Companion (Phase 4)` — automatically runs React Native / Expo or Flutter checks once `mobile/` is scaffolded.
 * `Cross-Layer Parity & Repo Hygiene` — ensures no build artifacts or `.env` secrets are tracked and validates `samples/demo_run.bin` and `web/vercel.json`.
+* `CodeQL` — runs GitHub CodeQL SAST across `c-cpp`, `python`, and `javascript-typescript`.
 
 All required CI jobs must pass before merge. After merging to `main` (or pushing a `v*` tag), [`.github/workflows/cd.yml`](.github/workflows/cd.yml) packages the companion wheel/sdist and `web/dist` bundle, runs optional Vercel production deployment when secrets are configured, and publishes release assets on tagged releases.
 

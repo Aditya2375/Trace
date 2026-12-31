@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { encodeTraceBin, generateDemoSession, parseTraceBin } from "./binParser";
 import {
@@ -120,5 +121,21 @@ describe("Trace TypeScript pipeline", () => {
     expect(resolveRoute("/live-demo/")).toBe("live-demo");
     expect(resolveRoute("/unknown-route")).toBe("not-found");
     expect(resolveRoute("/waitlist/extra")).toBe("not-found");
+  });
+
+  it("never throws unhandled errors when fuzzing parseTraceBin with arbitrary bytes", () => {
+    fc.assert(
+      fc.property(fc.uint8Array({ minLength: 0, maxLength: 512 }), (bytes) => {
+        const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        try {
+          const parsed = parseTraceBin(ab);
+          expect(parsed.byteLength).toBe(bytes.byteLength);
+          expect(Array.isArray(parsed.points)).toBe(true);
+        } catch (err) {
+          expect(err).toBeInstanceOf(Error);
+        }
+      }),
+      { numRuns: 150 }
+    );
   });
 });
