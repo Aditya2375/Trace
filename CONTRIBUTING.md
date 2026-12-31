@@ -142,7 +142,7 @@ A contribution is complete when:
     <td>6</td>
     <td><a href="#6-pass-ci-and-maintainer-review">Pass CI &amp; maintainer review</a></td>
     <td><ul>
-          <li>Ensure GitHub Actions <code>Trace CI</code> passes (<code>Firmware Core (C99)</code> and <code>Companion Pipeline (Python)</code>).</li>
+          <li>Ensure GitHub Actions <code>Trace CI</code> passes across all software checks (<code>Firmware Core (C99)</code>, <code>Firmware Targets</code>, <code>Companion Pipeline (Python)</code>, <code>Web Dashboard (TypeScript)</code>, <code>Mobile Companion</code>, and <code>Cross-Layer Parity &amp; Repo Hygiene</code>).</li>
           <li>Verify documentation and <code>ROADMAP.md</code> checkboxes match your changes.</li>
         </ul>
     </td>
@@ -260,8 +260,9 @@ Before writing code, verify your design against Trace's invariants:
 4. Run all verification checks before committing:
    ```sh
    make -C firmware test
-   python3 -m unittest discover -s companion/tests -v
+   python3 -W error -m unittest discover -s companion/tests -v
    PYTHONPATH=companion python3 -m trace_pipeline.cli analyze samples/demo_run.bin --demo-history
+   (cd web && npm ci && npm run typecheck && npm test && npm run build)
    ```
 
 ## 5. Get feedback from reviewers
@@ -281,11 +282,16 @@ Reviews exist to catch subtle embedded edge cases (flash wear, timer wraparound,
 
 ## 6. Pass CI and maintainer review
 
-Every Pull Request automatically runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
-* `Firmware Core (C99)` — compiles and executes `firmware/tests/test_firmware.c` via `gcc`.
-* `Companion Pipeline (Python)` — runs `companion/tests/` and smoke-tests `trace_pipeline.cli simulate` & `analyze`.
+Every Pull Request (including fork PRs from external contributors) automatically runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+* `Firmware Core (C99)` — compiles and runs C99 host unit tests under `gcc`, `clang`, and `ASan + UBSan`, and verifies `firmware/core/` contains no vendor SDK `#include`s.
+* `Firmware Targets (Phase 1: nRF52840 & ESP32-C3)` — checks pin headers for duplicate GPIO assignments, compile-checks target HAL entrypoints, and runs PlatformIO builds when target `src/` exists.
+* `Companion Pipeline (Python)` — runs `companion/tests/` with warnings as errors, installs the package, smoke-tests `trace simulate` / `analyze` / `sync` exports, and verifies `[ble,dev]` extras with `pytest`.
+* `Companion Python 3.9 Compat` — verifies compatibility with the minimum supported Python version (`3.9`).
+* `Web Dashboard (TypeScript)` — runs `npm ci`, `npm run typecheck`, `npm test`, and `npm run build` in `web/`.
+* `Mobile Companion (Phase 4)` — automatically runs React Native / Expo or Flutter checks once `mobile/` is scaffolded.
+* `Cross-Layer Parity & Repo Hygiene` — ensures no build artifacts or `.env` secrets are tracked and validates `samples/demo_run.bin` and `web/vercel.json`.
 
-Both jobs must pass before merge.
+All required CI jobs must pass before merge. After merging to `main` (or pushing a `v*` tag), [`.github/workflows/cd.yml`](.github/workflows/cd.yml) packages the companion wheel/sdist and `web/dist` bundle, runs optional Vercel production deployment when secrets are configured, and publishes release assets on tagged releases.
 
 ## 7. Submit a pull request
 
