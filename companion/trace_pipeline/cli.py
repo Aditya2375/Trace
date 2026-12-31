@@ -19,9 +19,30 @@ from .simulate import generate_synthetic_run
 
 def _default_demo_history() -> List[RunHistoryEntry]:
     return [
-        RunHistoryEntry("2026-12-27", days_ago=2, distance_km=5.1, moving_time_s=1540, avg_pace_s_per_km=302, is_hard_effort=False),
-        RunHistoryEntry("2026-12-25", days_ago=4, distance_km=8.0, moving_time_s=2280, avg_pace_s_per_km=285, is_hard_effort=True),
-        RunHistoryEntry("2026-12-22", days_ago=7, distance_km=6.2, moving_time_s=1910, avg_pace_s_per_km=308, is_hard_effort=False),
+        RunHistoryEntry(
+            "2026-12-27",
+            days_ago=2,
+            distance_km=5.1,
+            moving_time_s=1540,
+            avg_pace_s_per_km=302,
+            is_hard_effort=False,
+        ),
+        RunHistoryEntry(
+            "2026-12-25",
+            days_ago=4,
+            distance_km=8.0,
+            moving_time_s=2280,
+            avg_pace_s_per_km=285,
+            is_hard_effort=True,
+        ),
+        RunHistoryEntry(
+            "2026-12-22",
+            days_ago=7,
+            distance_km=6.2,
+            moving_time_s=1910,
+            avg_pace_s_per_km=308,
+            is_hard_effort=False,
+        ),
     ]
 
 

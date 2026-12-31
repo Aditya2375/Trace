@@ -10,7 +10,7 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .ingest import parse_session_bin
 
@@ -76,6 +76,8 @@ def parse_session_list(payload: bytes) -> List[RemoteSessionInfo]:
     if len(payload) < 2:
         raise ValueError("Invalid session list payload.")
     (count,) = struct.unpack_from("<H", payload, 0)
+    if len(payload) < 2 + count * 12:
+        raise ValueError("Truncated session list payload.")
     sessions: List[RemoteSessionInfo] = []
     offset = 2
     for _ in range(count):
@@ -95,12 +97,14 @@ def reassemble_chunks(frames: List[bytes]) -> Tuple[int, bytes, bool]:
         op, pl = parse_response_frame(raw)
         if op != RSP_DATA_CHUNK:
             continue
+        if len(pl) < 8:
+            raise ValueError("Truncated data chunk payload.")
         sid, idx, total = struct.unpack_from("<IHH", pl, 0)
         session_id = sid
         total_chunks = total
         chunks[idx] = pl[8:]
 
-    if total_chunks == 0 or len(chunks) != total_chunks:
+    if total_chunks == 0 or any(i not in chunks for i in range(total_chunks)):
         return session_id, b"", False
 
     blob = b"".join(chunks[i] for i in range(total_chunks))
