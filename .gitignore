@@ -8,6 +8,10 @@ firmware/tests/bin/
 *.bin
 *.hex
 *.uf2
+*.gcda
+*.gcno
+*.gcov
+*.plist
 .pio/
 
 # Python
@@ -25,6 +29,7 @@ build/
 # Web dashboard
 web/node_modules/
 web/dist/
+web/coverage/
 *.tsbuildinfo
 .env
 .env.local

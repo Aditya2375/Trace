@@ -15,7 +15,6 @@ from trace_pipeline.ble_client import (
 from trace_pipeline.cleanup import (
     CleanupConfig,
     filter_stationary_drift,
-    kalman_smooth,
     rdp_simplify,
     reject_outliers,
     run_cleanup_pipeline,
@@ -142,7 +141,12 @@ class TestCleanupAndMetrics(unittest.TestCase):
         self.assertEqual(len(llm_advice.adjustments), 2)
 
         # Malformed or schema-invalid LLM output must fall back to local coach
-        for bad_reply in ("not-json", json.dumps({"summary": "Missing list"}), json.dumps({"summary": "Ok", "adjustments": ["bad"]})):
+        bad_replies = (
+            "not-json",
+            json.dumps({"summary": "Missing list"}),
+            json.dumps({"summary": "Ok", "adjustments": ["bad"]}),
+        )
+        for bad_reply in bad_replies:
             fallback = generate_llm_coaching(payload, provider_fn=lambda _p, r=bad_reply: r)
             self.assertEqual(fallback.source, "deterministic-local")
             self.assertGreaterEqual(len(fallback.adjustments), 2)

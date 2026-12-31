@@ -52,7 +52,7 @@ export function filterStationaryDrift(
     return { filtered: [...points], flagged: 0 };
   }
 
-  const isMoving = new Array<boolean>(n).fill(true);
+  const isMoving = Array.from<boolean>({ length: n }).fill(true);
   const halfWin = Math.max(1, Math.floor(windowSize / 2));
 
   for (let i = 0; i < n; i++) {
@@ -204,7 +204,7 @@ export function rdpSimplify(
 
   const ref = points[0];
   const xy = points.map((p) => latLonToXY(p.lat, p.lon, ref.lat, ref.lon));
-  const keep = new Array<boolean>(n).fill(false);
+  const keep = Array.from<boolean>({ length: n }).fill(false);
   keep[0] = true;
   keep[n - 1] = true;
 

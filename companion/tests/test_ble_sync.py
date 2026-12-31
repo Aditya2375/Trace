@@ -19,6 +19,7 @@ from trace_pipeline.ble_client import (
     RSP_ACK_OK,
     RSP_DATA_CHUNK,
     RSP_SESSION_LIST,
+    SyncError,
     TraceLink,
     TraceSyncClient,
     build_command,
@@ -225,7 +226,7 @@ class TestLiveSync(unittest.IsolatedAsyncioTestCase):
                 else:
                     await super().send(frame)
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(SyncError):
             await self.client(RudePuck({})).sync(self.out_dir, set_time=False)
 
     async def test_command_order_matches_the_spec(self) -> None:
