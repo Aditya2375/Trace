@@ -1,0 +1,25 @@
+name: Feature or Roadmap Task
+description: Propose a feature or adopt a roadmap task across Trace software phases.
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Roadmap Phase
+      options:
+        - Phase 1 — nRF52840 / ESP32-C3 Firmware Bring-Up
+        - Phase 2 — Python & Web Live BLE Sync
+        - Phase 4 — Cross-Platform Mobile App
+        - Phase 5 — Live SLM/LLM Coach & Field Validation
+        - v2 — IMU Step Count & Cadence
+        - Other / Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design & Acceptance Criteria
+      description: Describe the change and verify alignment with docs/PRD.md and docs/ARCHITECTURE.md.
+    validations:
+      required: true

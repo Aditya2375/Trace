@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "trace-companion"
 version = "0.1.0"
 description = "Companion ingest, Strava-style GPS cleanup pipeline, metrics, and SLM/LLM coaching layer for the Trace GPS running puck."
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 dependencies = []

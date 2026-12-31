@@ -1,0 +1,31 @@
+name: Bug Report
+description: Report a bug in Trace firmware, companion pipeline, web dashboard, or docs.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Track
+      options:
+        - Firmware Core / Target HAL (firmware/)
+        - Companion Pipeline & BLE Sync (companion/)
+        - Web Dashboard (web/)
+        - Mobile Companion (mobile/)
+        - Documentation / Specs (docs/)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug, expected behavior, and observed output.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce & environment
+      description: Include OS, Python/Node/GCC version, and `.bin` or CLI reproduction if applicable.
+    validations:
+      required: true

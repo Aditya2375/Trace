@@ -1,5 +1,11 @@
 """Trace companion pipeline for binary GPS ingest, cleanup, metrics, and coaching."""
 
+from .ble_client import (
+    BleakLink,
+    SyncReport,
+    TraceSyncClient,
+    scan_devices,
+)
 from .cleanup import (
     CleanupConfig,
     CleanupResult,
@@ -27,6 +33,7 @@ from .models import (
 from .simulate import generate_synthetic_run
 
 __all__ = [
+    "BleakLink",
     "CleanupConfig",
     "CleanupResult",
     "CoachAdvice",
@@ -37,6 +44,8 @@ __all__ = [
     "RunHistoryEntry",
     "RunMetrics",
     "SplitMetric",
+    "SyncReport",
+    "TraceSyncClient",
     "build_coach_payload",
     "build_coaching_prompt",
     "compute_run_metrics",
@@ -53,6 +62,7 @@ __all__ = [
     "rdp_simplify",
     "reject_outliers",
     "run_cleanup_pipeline",
+    "scan_devices",
     "to_geojson",
     "to_gpx",
 ]

@@ -4,42 +4,188 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # Run on all pull requests (including contributor forks and any target branch)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   firmware-host-tests:
     name: Firmware Core (C99)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Build and run C99 host unit tests
+      - uses: actions/checkout@v7
+
+      - name: Ensure Clang is available
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y clang
+          fi
+
+      - name: Verify firmware/core portability invariant (no vendor SDK headers)
+        run: |
+          if grep -rnE '#include\s*[<"](nrf|nrfx|Arduino|driver/|esp_|freertos|zephyr)' firmware/core/; then
+            echo "Error: firmware/core/ must remain hardware-agnostic (use firmware/core/hal.h)."
+            exit 1
+          fi
+
+      - name: Build and run C99 host unit tests (GCC)
         run: make -C firmware CC=gcc test
+
+      - name: Build and run C99 host unit tests (Clang)
+        run: |
+          make -C firmware clean
+          make -C firmware CC=clang test
+
+      - name: Build and run C99 host unit tests with ASan + UBSan
+        run: |
+          make -C firmware clean
+          make -C firmware CC=gcc CFLAGS="-std=c99 -Wall -Wextra -Werror -pedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Icore" test
+          make -C firmware clean
+
+  firmware-targets:
+    name: "Firmware Targets (Phase 1: nRF52840 & ESP32-C3)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Validate board pin headers (no duplicate GPIO assignments)
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          for header in sorted(Path("firmware/targets").glob("*/pins_*.h")):
+              pins = {}
+              for line in header.read_text(encoding="utf-8").splitlines():
+                  m = re.match(r"^\s*#define\s+(TRACE_PIN_\w+)\s+(\d+)", line)
+                  if not m:
+                      continue
+                  name, pin = m.group(1), int(m.group(2))
+                  if pin in pins:
+                      raise SystemExit(f"Duplicate pin {pin} in {header}: {pins[pin]} and {name}")
+                  pins[pin] = name
+              if not pins:
+                  raise SystemExit(f"No TRACE_PIN_* definitions found in {header}")
+              print(f"Verified {len(pins)} unique pin definitions in {header}")
+          PY
+
+      - name: Compile-check host-portable target HAL entrypoints
+        run: |
+          for target_dir in firmware/targets/*; do
+            [ -d "$target_dir" ] || continue
+            for src in "$target_dir"/*.c; do
+              [ -f "$src" ] || continue
+              if grep -qE '#include\s*[<"](nrf|nrfx|Arduino|driver/|esp_|freertos|zephyr)' "$src"; then
+                echo "Skipping host C99 check for SDK-bound file: $src"
+                continue
+              fi
+              echo "Compile-checking $src"
+              gcc -std=c99 -Wall -Wextra -Werror -pedantic -O2 -Ifirmware/core -c "$src" -o /tmp/target_check.o
+              rm -f /tmp/target_check.o
+            done
+          done
+
+      - name: Build PlatformIO targets when firmware src/ exists
+        run: |
+          targets_built=0
+          for pio_ini in firmware/targets/*/platformio.ini; do
+            target_dir="$(dirname "$pio_ini")"
+            if [ -d "$target_dir/src" ]; then
+              if ! command -v pio >/dev/null 2>&1; then
+                python3 -m pip install --upgrade pip platformio
+              fi
+              echo "Building PlatformIO project in $target_dir"
+              pio run -d "$target_dir"
+              targets_built=$((targets_built + 1))
+            fi
+          done
+          if [ "$targets_built" -eq 0 ]; then
+            echo "No PlatformIO src/ directories present yet; host-portable target stubs verified."
+          fi
 
   companion-tests:
     name: Companion Pipeline (Python)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Run Python companion unit tests
-        run: python3 -m unittest discover -s companion/tests -v
-      - name: Smoke-test CLI simulate & analyze
+
+      - name: Run stdlib-only companion unit tests (warnings as errors)
+        run: python3 -W error -m unittest discover -s companion/tests -v
+
+      - name: Install companion package and smoke-test CLI & exports
         run: |
-          PYTHONPATH=companion python3 -m trace_pipeline.cli simulate -o /tmp/ci_demo.bin
-          PYTHONPATH=companion python3 -m trace_pipeline.cli analyze /tmp/ci_demo.bin --demo-history
+          python3 -m pip install -e ./companion
+          trace --help >/dev/null
+          trace sync --help >/dev/null
+          trace simulate -o /tmp/ci_demo.bin
+          trace analyze /tmp/ci_demo.bin --demo-history \
+            --export-geojson /tmp/ci_demo.geojson \
+            --export-gpx /tmp/ci_demo.gpx \
+            --export-json /tmp/ci_demo.json
+          trace analyze samples/demo_run.bin --demo-history
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          summary = json.loads(Path("/tmp/ci_demo.json").read_text(encoding="utf-8"))
+          assert summary["crc_valid"] is True, "Expected CRC valid on simulated run"
+          coach_str = json.dumps(summary["coach_payload"])
+          assert "lat" not in coach_str and "lon" not in coach_str, "Coach payload leaked raw coordinates"
+
+          geojson = json.loads(Path("/tmp/ci_demo.geojson").read_text(encoding="utf-8"))
+          assert geojson["type"] == "FeatureCollection"
+          assert len(geojson["features"][0]["geometry"]["coordinates"]) >= 2
+
+          gpx = Path("/tmp/ci_demo.gpx").read_text(encoding="utf-8")
+          assert "<gpx" in gpx and "<trkpt" in gpx
+          print("CLI export validation passed.")
+          PY
+
+      - name: Verify optional [ble,dev] extras and pytest suite
+        run: |
+          python3 -m pip install -e "./companion[ble,dev]"
+          pytest -v companion/tests
+
+  companion-python-compat:
+    name: Companion Python 3.9 Compat
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9"
+
+      - name: Run companion unit tests on minimum supported Python (3.9)
+        run: python3 -m unittest discover -s companion/tests -v
 
   web-dashboard:
     name: Web Dashboard (TypeScript)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: web/package-lock.json
+
       - name: Install, typecheck, test, and build
         working-directory: web
         run: |
@@ -47,3 +193,90 @@ jobs:
           npm run typecheck
           npm test
           npm run build
+          test -f dist/index.html
+          test -f dist/trace-puck-cad.webp
+
+      - name: Upload built web bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 7
+
+  mobile-companion:
+    name: "Mobile Companion (Phase 4)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js for React Native / Expo (if mobile/package.json exists)
+        if: hashFiles('mobile/package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Run React Native / Expo checks
+        if: hashFiles('mobile/package.json') != ''
+        working-directory: mobile
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run typecheck --if-present
+          npm run lint --if-present
+          npm test --if-present
+
+      - name: Setup Flutter (if mobile/pubspec.yaml exists)
+        if: hashFiles('mobile/pubspec.yaml') != ''
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Run Flutter checks
+        if: hashFiles('mobile/pubspec.yaml') != ''
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Report Phase 4 scaffold status when mobile/ is absent
+        if: hashFiles('mobile/package.json') == '' && hashFiles('mobile/pubspec.yaml') == ''
+        run: echo "Phase 4 mobile/ directory not yet scaffolded — skipping mobile checks."
+
+  parity-and-hygiene:
+    name: Cross-Layer Parity & Repo Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Ensure no build artifacts or secrets are tracked in Git
+        run: |
+          bad_files=$(git ls-files | grep -E '(^firmware/build/|^web/dist/|^web/node_modules/|__pycache__/|\.pio/|\.o$|\.elf$|\.uf2$|^\.env$|/\.env$|\.env\.local$)' || true)
+          if [ -n "$bad_files" ]; then
+            echo "Error: build artifacts or local env files must not be committed:"
+            echo "$bad_files"
+            exit 1
+          fi
+
+      - name: Validate configuration and sample binary fixture
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "companion")
+          from trace_pipeline.ingest import parse_session_bin
+
+          vercel_cfg = json.loads(Path("web/vercel.json").read_text(encoding="utf-8"))
+          assert "rewrites" in vercel_cfg
+
+          sample_bytes = Path("samples/demo_run.bin").read_bytes()
+          session = parse_session_bin(sample_bytes, allow_truncated=False)
+          assert session.crc_valid, "samples/demo_run.bin failed CRC-32 validation"
+          assert len(session.points) > 0
+          print(f"Verified samples/demo_run.bin: session={session.session_id}, points={len(session.points)}")
+          PY

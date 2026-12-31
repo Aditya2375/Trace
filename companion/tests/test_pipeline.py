@@ -141,6 +141,12 @@ class TestCleanupAndMetrics(unittest.TestCase):
         self.assertEqual(llm_advice.source, "llm-provider")
         self.assertEqual(len(llm_advice.adjustments), 2)
 
+        # Malformed or schema-invalid LLM output must fall back to local coach
+        for bad_reply in ("not-json", json.dumps({"summary": "Missing list"}), json.dumps({"summary": "Ok", "adjustments": ["bad"]})):
+            fallback = generate_llm_coaching(payload, provider_fn=lambda _p, r=bad_reply: r)
+            self.assertEqual(fallback.source, "deterministic-local")
+            self.assertGreaterEqual(len(fallback.adjustments), 2)
+
     def test_ble_chunk_reassembly_and_crc(self) -> None:
         blob = generate_synthetic_run(distance_m=500.0, inject_spikes=0, traffic_light_pause_s=0)
         chunk_size = 128

@@ -41,10 +41,10 @@ This roadmap tracks what is complete and what remains to take **Trace** from a h
 
 ## Phase 2 — Python & Web Live BLE Sync (Desktop Companion v1)
 
-- [ ] **Live `bleak` BLE Sync Client** (`companion/trace_pipeline/ble_client.py`)
-  - [ ] Implement device scan for `"Trace-GPS"` service UUID and MTU negotiation
-  - [ ] Implement full sync workflow: `CMD_SET_TIME` → `CMD_LIST_SESSIONS` → `CMD_GET_SESSION` → CRC-32 verify → `CMD_ACK_SESSION` → `CMD_END_SYNC`
-  - [ ] Add `trace sync` CLI subcommand saving verified `.bin` files into local run archive
+- [x] **Live `bleak` BLE Sync Client** (`companion/trace_pipeline/ble_client.py`)
+  - [x] Implement device scan for `"Trace-GPS"` service UUID and MTU negotiation
+  - [x] Implement full sync workflow: `CMD_SET_TIME` → `CMD_LIST_SESSIONS` → `CMD_GET_SESSION` → CRC-32 verify → `CMD_ACK_SESSION` → `CMD_END_SYNC`
+  - [x] Add `trace sync` CLI subcommand saving verified `.bin` files into local run archive
 - [ ] **Web Route Inspector Enhancements (`web/`)**
   - [ ] Add Web Bluetooth experimental sync button to pull `.bin` sessions directly from puck in Chromium
   - [ ] Add optional Google Maps / Leaflet street-tile backdrop toggle under the simplified polyline
