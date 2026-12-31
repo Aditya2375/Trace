@@ -66,6 +66,49 @@ jobs:
           rm -f firmware/*.gcda firmware/*.gcno *.gcda *.gcno
           make -C firmware clean
 
+      - name: Verify every firmware/core module has a libFuzzer harness
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          with tempfile.TemporaryDirectory() as tmp:
+              fuzz_refs = set()
+              for fuzz_src in sorted(Path("firmware/tests").glob("fuzz_*.c")):
+                  obj = Path(tmp) / f"{fuzz_src.stem}.o"
+                  subprocess.run(
+                      ["clang", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                       "-Ifirmware/core", "-c", str(fuzz_src), "-o", str(obj)],
+                      check=True,
+                  )
+                  out = subprocess.check_output(["nm", "-u", str(obj)], text=True)
+                  for line in out.splitlines():
+                      sym = line.strip().split()[-1].lstrip("_")
+                      fuzz_refs.add(sym)
+
+              missing = []
+              for core_src in sorted(Path("firmware/core").glob("*.c")):
+                  obj = Path(tmp) / f"{core_src.stem}.o"
+                  subprocess.run(
+                      ["clang", "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic",
+                       "-Ifirmware/core", "-c", str(core_src), "-o", str(obj)],
+                      check=True,
+                  )
+                  out = subprocess.check_output(["nm", "--defined-only", "-g", str(obj)], text=True)
+                  defs = {line.strip().split()[-1].lstrip("_") for line in out.splitlines() if line.strip()}
+                  if not (defs & fuzz_refs):
+                      missing.append(str(core_src))
+                  else:
+                      print(f"Fuzzer coverage verified for {core_src}: {sorted(defs & fuzz_refs)}")
+
+              if missing:
+                  raise SystemExit(
+                      "Error: the following firmware/core modules have no libFuzzer harness calling their public API "
+                      f"(add firmware/tests/fuzz_<module>.c): {missing}"
+                  )
+          PY
+
       - name: Run coverage-guided libFuzzer harnesses (ASan + UBSan)
         run: |
           for fuzz_src in firmware/tests/fuzz_*.c; do
